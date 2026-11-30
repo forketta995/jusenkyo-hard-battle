@@ -187,6 +187,58 @@ bool complete_and_retry_match(Cpu65816 &cpu, SnesFrame &frame) {
     }
     return false;
 }
+
+constexpr uint16_t fight_callback = 0x66DA;
+constexpr unsigned opponent_id = 0x0D16;
+
+bool start_first_match(Cpu65816 &cpu, SnesAudio &audio) {
+    if (!start_fight_replay(cpu, 149, &audio)) {
+        return false;
+    }
+    for (int remaining = 760; remaining > 0 && scene_callback(cpu) != fight_callback; --remaining) {
+        if (!advance_frames(cpu, 1)) {
+            return false;
+        }
+    }
+    return scene_callback(cpu) == fight_callback && cpu.work_ram[opponent_id] == 9;
+}
+
+bool reach_next_match(Cpu65816 &cpu) {
+    constexpr unsigned opponent_health = 0x0CC8;
+    const uint8_t opponent = cpu.work_ram[opponent_id];
+    unsigned completed_rounds = 0;
+    for (int frame_count = 0; frame_count < 4200; ++frame_count) {
+        const bool fighting = scene_callback(cpu) == fight_callback;
+        if (fighting) {
+            if (cpu.work_ram[opponent_id] != opponent && cpu.ppu.visible_display == 15) {
+                return completed_rounds == 2;
+            }
+            if (cpu.work_ram[opponent_id] == opponent && completed_rounds < 2 &&
+                cpu.work_ram[opponent_health + 1] == 0x60) {
+                // Force the round result in the replay so the cartridge drives the transition.
+                cpu.work_ram[opponent_health] = cpu.work_ram[opponent_health + 1] = 0;
+                ++completed_rounds;
+            }
+        }
+        if (!advance_frames(cpu, 1, !fighting && frame_count % 48 == 0 ? JOYPAD_START : 0)) {
+            return false;
+        }
+    }
+    std::cerr << "Transition timed out after " << completed_rounds << " rounds, callback 0x" << std::hex
+              << scene_callback(cpu) << ", opponent " << static_cast<unsigned>(cpu.work_ram[opponent_id]) << ".\n";
+    return false;
+}
+
+bool verify_match_input(Cpu65816 &cpu, SnesFrame &frame) {
+    constexpr unsigned player_x = 0x072E;
+    const uint8_t starting_x = cpu.work_ram[player_x];
+    return advance_frames(cpu, 18, JOYPAD_RIGHT) && cpu.work_ram[player_x] != starting_x &&
+           advance_frames(cpu, 45) && scene_callback(cpu) == fight_callback &&
+           snes_render_mode1(cpu.ppu, frame) &&
+           std::ranges::any_of(frame.pixels, [&frame](uint32_t pixel) {
+               return pixel != frame.pixels.front();
+           });
+}
 }
 
 int main(int argc, char **argv) {
@@ -360,6 +412,19 @@ int main(int argc, char **argv) {
     }
     if (!complete_and_retry_match(cpu, frame)) {
         std::cerr << "The first match did not advance through two losses, Continue, and a fresh round.\n";
+        return 1;
+    }
+    if (!start_first_match(cpu, audio) || !reach_next_match(cpu) || cpu.work_ram[opponent_id] != 6 ||
+        !verify_match_input(cpu, frame)) {
+        std::cerr << "Winning the first match did not start a fight against the next opponent.\n";
+        return 1;
+    }
+    if (!reach_next_match(cpu) || cpu.work_ram[opponent_id] != 3 || !verify_match_input(cpu, frame)) {
+        std::cerr << "Winning the second match did not start the third fight.\n";
+        return 1;
+    }
+    if (!reach_next_match(cpu) || cpu.work_ram[opponent_id] != 8 || !verify_match_input(cpu, frame)) {
+        std::cerr << "Winning the third match did not start the fourth fight.\n";
         return 1;
     }
 }
