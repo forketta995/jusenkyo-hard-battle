@@ -427,4 +427,8 @@ int main(int argc, char **argv) {
         std::cerr << "Winning the third match did not start the fourth fight.\n";
         return 1;
     }
+    if (!reach_next_match(cpu) || cpu.work_ram[opponent_id] != 5 || !verify_match_input(cpu, frame)) {
+        std::cerr << "Winning the fourth match did not start the fifth fight.\n";
+        return 1;
+    }
 }
