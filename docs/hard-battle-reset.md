@@ -96,10 +96,10 @@ The fight runs the cartridge's movement, animation, AI, and damage routines.
 With the clocked SPC700 attached, the arena waits for the announcer through
 the game's original sound protocol.
 Round results, the rematch and the continue menu use the original game code.
-In the USA preview, wins in the first five matches advance through the victory
+In the USA preview, wins in the first six matches advance through the victory
 screen and load the next opponent and arena from the cartridge. A replay checks
 each transition, the first movement inputs, and visible frames through the
-sixth match.
+seventh match.
 
 The object layout and draw order were checked against the
 [ares object implementation](https://github.com/ares-emulator/ares/blob/master/ares/sfc/ppu/object.cpp).

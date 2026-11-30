@@ -418,7 +418,7 @@ int main(int argc, char **argv) {
         std::cerr << "The story replay did not start the first fight.\n";
         return 1;
     }
-    constexpr uint8_t next_opponents[] = {6, 3, 8, 5, 2};
+    constexpr uint8_t next_opponents[] = {6, 3, 8, 5, 2, 4};
     unsigned match = 2;
     for (const auto opponent : next_opponents) {
         if (!reach_next_match(cpu) || cpu.work_ram[opponent_id] != opponent ||
