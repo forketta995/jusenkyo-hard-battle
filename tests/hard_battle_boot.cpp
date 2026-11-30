@@ -414,21 +414,18 @@ int main(int argc, char **argv) {
         std::cerr << "The first match did not advance through two losses, Continue, and a fresh round.\n";
         return 1;
     }
-    if (!start_first_match(cpu, audio) || !reach_next_match(cpu) || cpu.work_ram[opponent_id] != 6 ||
-        !verify_match_input(cpu, frame)) {
-        std::cerr << "Winning the first match did not start a fight against the next opponent.\n";
+    if (!start_first_match(cpu, audio)) {
+        std::cerr << "The story replay did not start the first fight.\n";
         return 1;
     }
-    if (!reach_next_match(cpu) || cpu.work_ram[opponent_id] != 3 || !verify_match_input(cpu, frame)) {
-        std::cerr << "Winning the second match did not start the third fight.\n";
-        return 1;
-    }
-    if (!reach_next_match(cpu) || cpu.work_ram[opponent_id] != 8 || !verify_match_input(cpu, frame)) {
-        std::cerr << "Winning the third match did not start the fourth fight.\n";
-        return 1;
-    }
-    if (!reach_next_match(cpu) || cpu.work_ram[opponent_id] != 5 || !verify_match_input(cpu, frame)) {
-        std::cerr << "Winning the fourth match did not start the fifth fight.\n";
-        return 1;
+    constexpr uint8_t next_opponents[] = {6, 3, 8, 5, 2};
+    unsigned match = 2;
+    for (const auto opponent : next_opponents) {
+        if (!reach_next_match(cpu) || cpu.work_ram[opponent_id] != opponent ||
+            !verify_match_input(cpu, frame)) {
+            std::cerr << "The story replay did not reach a playable match " << std::dec << match << ".\n";
+            return 1;
+        }
+        ++match;
     }
 }
