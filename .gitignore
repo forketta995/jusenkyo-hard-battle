@@ -6,6 +6,7 @@
 *.swc
 hard_battle_rom_path.txt
 hard_battle_title_graphic_rom_path.txt
+hard_battle_crashes.txt
 
 # Build trees and release output
 /build/
@@ -15,6 +16,7 @@ hard_battle_title_graphic_rom_path.txt
 /dist/
 /src/generated/
 jusenkyo-hard-battle-builder-*.zip
+jusenkyo-hard-battle-builder-*.zip.sha256
 
 # CMake and Ninja output
 /CMakeUserPresets.json

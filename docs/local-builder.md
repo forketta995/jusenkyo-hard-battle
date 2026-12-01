@@ -45,8 +45,9 @@ ROM and uses the USA game's own graphics loader to render it.
 To make a builder ZIP, run from the source checkout:
 
 ```powershell
-python tools/package_builder.py --out dist/jusenkyo-hard-battle-builder-v0.1.0-alpha.1-windows.zip
+python tools/package_builder.py --out dist/jusenkyo-hard-battle-builder-v0.1.0-alpha.2-windows.zip
 ```
 
 The ZIP includes the lifter, game configuration, runtime sources, and the
-SPC library with its license. It requires the Windows tools described above.
+SPC library with its license. Use the build tools for your platform. The
+`-windows.zip` suffix is part of the asset name expected by Jusenkyo Hub.

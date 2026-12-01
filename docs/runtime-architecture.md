@@ -23,7 +23,7 @@ object into a separate target alongside the shared runtime.
 Hard Battle builds one edition per build directory. The builder and CMake
 use `tools/hard_battle_editions.py` to identify the profile by SHA-256. The
 same executable and runtime targets are available for each profile. Control
-flow addresses belong to `rom.toml` and addresses used by the Windows preview
+flow addresses belong to `rom.toml` and addresses used by the preview
 belong to the edition's `preview.cmake`.
 
 `hard_battle_content` resolves the experimental title graphic from a local
@@ -31,6 +31,13 @@ donor ROM. It validates the source edition and packed data header, then
 rebinds the specific graphics-table entry in the in-memory USA cartridge
 view. Both cartridge files stay read-only. Content overrides are applied
 after the base ROM has been validated and before the game boots.
+
+For a future shared catalog, keep stable game, edition, and asset IDs separate
+from ROM hashes, release tags, and cartridge addresses. The Hub can use the
+stable IDs to relate entries across games. Each builder can resolve an asset ID
+to the relevant data for its verified ROM edition, validate the donor data,
+and apply the override before boot. Keep cartridge formats and lookup tables
+in the game module and put reusable hardware behavior in the SNES runtime.
 
 To add another supported SNES cartridge, give it a directory under `config/`
 with its ROM fingerprint, symbol prefix, and control flow configuration. Use
