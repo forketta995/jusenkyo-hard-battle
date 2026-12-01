@@ -70,14 +70,16 @@ void run_dma(Cpu65816 *cpu, uint8_t channels) {
     }
 }
 
-} // namespace
-
-uint8_t read_byte(Cpu65816 *cpu, uint32_t address) {
+uint8_t read_bus(Cpu65816 *cpu, uint32_t address) {
     if (const auto *byte = mapped_wram(cpu, address)) {
         return *byte;
     }
     const auto offset = static_cast<uint16_t>(address);
     if ((address & 0x400000) == 0) {
+        // The gap before the peripheral registers leaves the data bus undriven.
+        if (offset >= 0x2000 && offset < 0x2100) {
+            return cpu->data_bus_latch;
+        }
         if (offset >= 0x2140 && offset <= 0x217F) {
             return snes_apu_read(cpu->apu, offset & 3);
         }
@@ -120,7 +122,19 @@ uint8_t read_byte(Cpu65816 *cpu, uint32_t address) {
     return 0;
 }
 
+} // namespace
+
+uint8_t read_byte(Cpu65816 *cpu, uint32_t address) {
+    const uint8_t data = read_bus(cpu, address);
+    // Reads of the CPU's internal registers do not drive the external data bus.
+    if ((address & 0x40FC00) != 0x4000) {
+        cpu->data_bus_latch = data;
+    }
+    return data;
+}
+
 void write_byte(Cpu65816 *cpu, uint32_t address, uint8_t value) {
+    cpu->data_bus_latch = value;
     if (auto *byte = mapped_wram(cpu, address)) {
         *byte = value;
         return;
@@ -187,6 +201,7 @@ void cpu_advance_raster(Cpu65816 *cpu, unsigned dots) {
         dots = end - 341;
         cpu->ppu.dot = 0;
         cpu->ppu.scanline = (cpu->ppu.scanline + 1) % 262;
+        snes_ppu_begin_scanline(cpu->ppu);
         if (cpu->ppu.scanline == 0) {
             snes_hdma::begin_frame(cpu);
         } else if (cpu->ppu.scanline == SNES_VISIBLE_LINES / 2) {

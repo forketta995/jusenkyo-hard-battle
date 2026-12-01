@@ -6,11 +6,18 @@
 enum { SNES_VISIBLE_LINES = 224 };
 
 typedef struct {
+    uint8_t main_screen;
+    uint16_t scroll[3][2];
+} SnesLineLayers;
+
+typedef struct {
     uint8_t registers[0x34];
     uint8_t vram[0x10000];
     uint8_t oam[0x220];
     uint16_t cgram[0x100];
     uint16_t line_cgram[SNES_VISIBLE_LINES][0x100];
+    SnesLineLayers line_layers[SNES_VISIBLE_LINES];
+    bool line_layers_active;
     bool line_cgram_active;
     bool hdma_writing;
     uint8_t visible_display;
@@ -35,6 +42,7 @@ typedef struct {
 } SnesPpu;
 
 #ifdef __cplusplus
+void snes_ppu_begin_scanline(SnesPpu &ppu);
 void snes_ppu_begin_vblank(SnesPpu &ppu);
 bool snes_ppu_write(SnesPpu &ppu, uint16_t address, uint8_t value);
 bool snes_ppu_read(SnesPpu &ppu, uint16_t address, uint8_t &value);

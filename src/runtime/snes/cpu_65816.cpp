@@ -352,21 +352,29 @@ void cpu_shift_accumulator_right(Cpu65816 *cpu) {
     cpu_load_accumulator(cpu, (cpu->accumulator & accumulator_mask(cpu)) >> 1);
 }
 
-static void shift_memory_right(Cpu65816 *cpu, uint32_t address, uint32_t next) {
+static void shift_memory_right(Cpu65816 *cpu, uint32_t address, uint32_t next, bool rotate) {
     const auto value = read_accumulator_width(cpu, address, next);
+    const auto mask = accumulator_mask(cpu);
+    const auto carry_in = rotate && (cpu->status & CPU_CARRY) ? ((mask + 1) >> 1) : 0;
+    const uint16_t result = (value >> 1) | carry_in;
     set_flag(cpu, CPU_CARRY, value & 1);
-    set_nz(cpu, value >> 1, accumulator_mask(cpu));
-    write_accumulator_width(cpu, address, value >> 1, next);
+    set_nz(cpu, result, mask);
+    write_accumulator_width(cpu, address, result, next);
 }
 
 void cpu_shift_direct_right(Cpu65816 *cpu, uint8_t offset) {
     const auto address = direct_address(cpu, offset);
-    shift_memory_right(cpu, address, static_cast<uint16_t>(address + 1));
+    shift_memory_right(cpu, address, static_cast<uint16_t>(address + 1), false);
+}
+
+void cpu_rotate_direct_right(Cpu65816 *cpu, uint8_t offset) {
+    const auto address = direct_address(cpu, offset);
+    shift_memory_right(cpu, address, static_cast<uint16_t>(address + 1), true);
 }
 
 void cpu_shift_indexed_x_right(Cpu65816 *cpu, uint16_t offset) {
     const auto address = (absolute_address(cpu, offset) + cpu->x) & 0xFFFFFF;
-    shift_memory_right(cpu, address, (address + 1) & 0xFFFFFF);
+    shift_memory_right(cpu, address, (address + 1) & 0xFFFFFF, false);
 }
 
 void cpu_compare_accumulator(Cpu65816 *cpu, uint16_t value) {

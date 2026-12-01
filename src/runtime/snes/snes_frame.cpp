@@ -19,11 +19,12 @@ struct BackgroundPixel {
     bool high_priority;
 };
 
-BackgroundPixel background_pixel(const SnesPpu &ppu, unsigned layer, unsigned x, unsigned y) {
+BackgroundPixel background_pixel(const SnesPpu &ppu, unsigned layer, unsigned x, unsigned y,
+                                 const uint16_t (&scroll)[2]) {
     const bool large = (ppu.registers[0x05] & (0x10 << layer)) != 0;
     const unsigned shift = large ? 4 : 3;
-    x += ppu.scroll[layer][0] & 0x3FF;
-    y += ppu.scroll[layer][1] & 0x3FF;
+    x += scroll[0] & 0x3FF;
+    y += scroll[1] & 0x3FF;
     const auto tile = snes_tiles::vram_word(ppu, tilemap_address(ppu, layer, x >> shift, y >> shift));
     if (tile & 0x4000) x ^= (1 << shift) - 1;
     if (tile & 0x8000) y ^= (1 << shift) - 1;
@@ -62,7 +63,6 @@ bool snes_render_mode1(const SnesPpu &ppu, SnesFrame &frame) {
     }
     const auto display = ppu.line_cgram_active ? ppu.visible_display : ppu.registers[0];
     const auto brightness = (display & 0x80) ? 0 : display & 15;
-    const auto enabled = ppu.registers[0x2C];
     const bool bg3_top = ppu.registers[0x05] & 8;
     constexpr unsigned background_ranks[2][3][2] = {
         {{6, 9}, {5, 8}, {1, 3}},
@@ -70,6 +70,8 @@ bool snes_render_mode1(const SnesPpu &ppu, SnesFrame &frame) {
     };
     constexpr unsigned object_ranks[2][4] = {{2, 4, 7, 10}, {2, 3, 6, 9}};
     for (int y = 0; y < SnesFrame::height; ++y) {
+        const auto *layers = ppu.line_layers_active && y < ppu.scanline ? &ppu.line_layers[y] : nullptr;
+        const auto enabled = layers ? layers->main_screen : ppu.registers[0x2C];
         const auto *palette = ppu.line_cgram_active ? ppu.line_cgram[y] : ppu.cgram;
         SnesObjectLine objects{};
         if ((enabled & 0x10) && brightness != 0) {
@@ -83,7 +85,8 @@ bool snes_render_mode1(const SnesPpu &ppu, SnesFrame &frame) {
                 if ((enabled & (1 << layer)) == 0) {
                     continue;
                 }
-                const auto pixel = background_pixel(ppu, layer, x, y);
+                const auto &scroll = layers ? layers->scroll[layer] : ppu.scroll[layer];
+                const auto pixel = background_pixel(ppu, layer, x, y, scroll);
                 const auto rank = background_ranks[bg3_top][layer][pixel.high_priority];
                 if (pixel.palette_index != 0 && rank > highest_priority) {
                     color_index = pixel.palette_index;

@@ -56,6 +56,23 @@ void reset_oam_address(SnesPpu &ppu) {
 
 } // namespace
 
+void snes_ppu_begin_scanline(SnesPpu &ppu) {
+    if (ppu.scanline == 0) {
+        ppu.line_layers_active = false;
+        return;
+    }
+    if (ppu.scanline > SNES_VISIBLE_LINES) {
+        return;
+    }
+    // Sample the layer setup before HBlank changes it for the next line.
+    auto &layers = ppu.line_layers[ppu.scanline - 1];
+    layers.main_screen = ppu.registers[0x2C];
+    for (unsigned layer = 0; layer < 3; ++layer) {
+        layers.scroll[layer][0] = ppu.scroll[layer][0];
+        layers.scroll[layer][1] = ppu.scroll[layer][1];
+    }
+}
+
 void snes_ppu_begin_vblank(SnesPpu &ppu) {
     if (!forced_blank(ppu)) {
         reset_oam_address(ppu);
@@ -78,6 +95,10 @@ bool snes_ppu_write(SnesPpu &ppu, uint16_t address, uint8_t value) {
     const auto index = address - 0x2100;
     if (address == 0x2100 && forced_blank(ppu) && ppu.scanline == 225) {
         reset_oam_address(ppu);
+    }
+    if (address == 0x212C && ppu.scanline >= 1 && ppu.scanline <= SNES_VISIBLE_LINES &&
+        value != ppu.registers[index]) {
+        ppu.line_layers_active = true;
     }
     ppu.registers[index] = value;
     if (address == 0x210D || address == 0x210E || (address >= 0x211B && address <= 0x2120)) {
