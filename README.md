@@ -11,7 +11,7 @@ in its release notes.
 
 | Edition | 1P · Ranma's story | 2P Versus | Team Challenge |
 | --- | --- | --- | --- |
-| USA revision 0 | `███████▓░░` **7/10 wins** · Match 8 opening and movement verified | `░░░░` **0/4** · Menu cursor verified | `░░░░` **0/4** · Gameplay pending |
+| USA revision 0 | `██████████` **10/10 wins** · Final victory and return to title verified by replay | `░░░░` **0/4** · Menu cursor verified | `░░░░` **0/4** · Gameplay pending |
 | Japan revision 0 | `▓░░░░░░░░░` **0/10 wins** · First match, pause, Continue, and rematch verified | `░░░░` **0/4** · Gameplay pending | `░░░░` **0/4** · Gameplay pending |
 | Europe (PAL) | `░░░░░░░░░░` **0/10 wins** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░` **0/4** · ROM profile pending |
 

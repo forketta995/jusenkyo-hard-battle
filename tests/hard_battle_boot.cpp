@@ -5,8 +5,22 @@
 
 #include <algorithm>
 #include <iostream>
+#include <span>
 
 namespace {
+bool reads_open_bus_from_indirect_address() {
+    Cpu65816 cpu{};
+    cpu.data_bank = 1;
+    cpu.work_ram[0] = 0x07;
+    cpu.work_ram[1] = 0x20;
+    cpu_load_accumulator_indirect_indexed_y(&cpu, 0);
+    if (cpu.unmapped_access || cpu.accumulator != 0x2020) {
+        return false;
+    }
+    cpu_load_accumulator_long(&cpu, 0x016000);
+    return cpu.unmapped_access && cpu.unmapped_address == 0x016000;
+}
+
 bool advance_frames(Cpu65816 &cpu, int count, uint16_t buttons = 0) {
     cpu.joypad_input[0] = buttons;
     for (int i = 0; i < count; ++i) {
@@ -203,8 +217,29 @@ bool start_first_match(Cpu65816 &cpu, SnesAudio &audio) {
     return scene_callback(cpu) == fight_callback && cpu.work_ram[opponent_id] == 9;
 }
 
-bool reach_next_match(Cpu65816 &cpu) {
+void set_opponent_state(Cpu65816 &cpu, uint16_t state) {
+    constexpr unsigned opponent_slot = 4;
+    constexpr unsigned fighter_state = 0x0D1E + opponent_slot;
+    constexpr unsigned state_started = 0x0D2A + opponent_slot;
+    cpu.work_ram[fighter_state] = static_cast<uint8_t>(state);
+    cpu.work_ram[fighter_state + 1] = static_cast<uint8_t>(state >> 8);
+    cpu.work_ram[state_started] = cpu.work_ram[state_started + 1] = 0;
+}
+
+bool win_replay_round(Cpu65816 &cpu, uint16_t round_end_state = 0) {
     constexpr unsigned opponent_health = 0x0CC8;
+    if (cpu.work_ram[opponent_health + 1] != 0x60) {
+        return false;
+    }
+    // Force the result and let the cartridge run the round transition.
+    cpu.work_ram[opponent_health] = cpu.work_ram[opponent_health + 1] = 0;
+    if (round_end_state != 0) {
+        set_opponent_state(cpu, round_end_state);
+    }
+    return true;
+}
+
+bool reach_next_match(Cpu65816 &cpu, uint16_t round_end_state = 0) {
     const uint8_t opponent = cpu.work_ram[opponent_id];
     unsigned completed_rounds = 0;
     for (int frame_count = 0; frame_count < 4200; ++frame_count) {
@@ -214,9 +249,7 @@ bool reach_next_match(Cpu65816 &cpu) {
                 return completed_rounds == 2;
             }
             if (cpu.work_ram[opponent_id] == opponent && completed_rounds < 2 &&
-                cpu.work_ram[opponent_health + 1] == 0x60) {
-                // Force the round result in the replay so the cartridge drives the transition.
-                cpu.work_ram[opponent_health] = cpu.work_ram[opponent_health + 1] = 0;
+                win_replay_round(cpu, round_end_state)) {
                 ++completed_rounds;
             }
         }
@@ -239,10 +272,137 @@ bool verify_match_input(Cpu65816 &cpu, SnesFrame &frame) {
                return pixel != frame.pixels.front();
            });
 }
+
+bool both_health_bars_visible(const SnesFrame &frame) {
+    const auto bar_fill = [](uint32_t pixel) {
+        const unsigned red = (pixel >> 16) & 0xFF;
+        const unsigned green = (pixel >> 8) & 0xFF;
+        const unsigned blue = pixel & 0xFF;
+        return red >= 192 && green >= 96 && green <= 224 && blue < 128;
+    };
+    for (int y = 12; y < 44; ++y) {
+        const auto row = frame.pixels.begin() + y * SnesFrame::width;
+        if (std::count_if(row + 20, row + 106, bar_fill) >= 60 &&
+            std::count_if(row + 150, row + 236, bar_fill) >= 60) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool finish_story_and_reopen_menu(Cpu65816 &cpu, SnesFrame &frame) {
+    constexpr uint16_t credits = 0xAB64;
+    constexpr uint16_t closing_card = 0xAC59;
+    constexpr uint16_t title = 0xA116;
+    constexpr uint16_t menu = 0xA1DB;
+    unsigned wins = 0;
+    unsigned credits_frames = 0;
+    unsigned closing_card_frames = 0;
+    bool title_visible = false;
+    for (unsigned tick = 0; tick < 24000; ++tick) {
+        const auto scene = scene_callback(cpu);
+        if (scene == fight_callback && wins < 2 && win_replay_round(cpu)) {
+            ++wins;
+        }
+        credits_frames += scene == credits;
+        closing_card_frames += scene == closing_card;
+        if (scene == title && credits_frames >= 9000 && cpu.ppu.visible_display == 15 && !title_visible) {
+            title_visible = snes_render_mode1(cpu.ppu, frame) &&
+                            std::ranges::any_of(frame.pixels, [](uint32_t pixel) { return pixel != 0; });
+        }
+        if (title_visible && scene == menu) {
+            return wins == 2;
+        }
+        const bool accepts_start = (scene == credits && credits_frames >= 9000) ||
+                                   (scene == closing_card && closing_card_frames >= 120) ||
+                                   (scene == title && title_visible);
+        if (!advance_frames(cpu, 1, accepts_start && tick % 48 == 0 ? JOYPAD_START : 0)) {
+            return false;
+        }
+    }
+    return false;
+}
+}
+
+bool start_story_match(Cpu65816 &cpu, SnesAudio &audio, unsigned match, uint8_t opponent) {
+    if (!start_first_match(cpu, audio)) {
+        return false;
+    }
+    for (unsigned current = 1; current < match; ++current) {
+        if (!reach_next_match(cpu)) {
+            return false;
+        }
+    }
+    return cpu.work_ram[opponent_id] == opponent;
+}
+
+bool replay_opponent_attacks(Cpu65816 &cpu, SnesAudio &audio, unsigned match,
+                             uint8_t opponent, std::span<const uint16_t> states,
+                             int frames_per_attack = 24, bool verify_projectile_contact = false) {
+    if (!start_story_match(cpu, audio, match, opponent)) {
+        return false;
+    }
+    for (const auto state : states) {
+        set_opponent_state(cpu, state);
+        bool hit = false;
+        for (int tick = 0; tick < frames_per_attack; ++tick) {
+            if (!advance_frames(cpu, 1)) {
+                return false;
+            }
+            if (verify_projectile_contact && !hit) {
+                const unsigned attacker = cpu.work_ram[0x0C5E];
+                hit = attacker >= 0x10 && attacker < 0x1A &&
+                      cpu.work_ram[0x06B8 + attacker] == 0x6F && cpu.work_ram[0x06B9 + attacker] == 0x2E;
+            }
+        }
+        if (scene_callback(cpu) != fight_callback || (verify_projectile_contact && !hit)) {
+            std::cerr << "Match " << std::dec << match << " attack at C1:" << std::hex << state
+                      << " did not finish updating.\n";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool replay_genma_continue(Cpu65816 &cpu, SnesAudio &audio) {
+    constexpr uint8_t genma = 5;
+    constexpr unsigned player_hp = 0x0CC6;
+    constexpr uint16_t continue_scene = 0x6DDA;
+    if (!start_story_match(cpu, audio, 5, genma)) {
+        return false;
+    }
+    unsigned losses = 0;
+    for (int frames = 0; frames < 3000 && scene_callback(cpu) != continue_scene; ++frames) {
+        if (scene_callback(cpu) == fight_callback && losses < 2 && cpu.work_ram[player_hp + 1] == 0x60) {
+            cpu.work_ram[player_hp] = cpu.work_ram[player_hp + 1] = 0;
+            ++losses;
+        }
+        if (!advance_frames(cpu, 1)) {
+            return false;
+        }
+    }
+    if (losses != 2 || scene_callback(cpu) != continue_scene ||
+        !advance_frames(cpu, 60) || !advance_frames(cpu, 1, JOYPAD_A)) {
+        return false;
+    }
+    for (int frames = 0; frames < 900; ++frames) {
+        if (!advance_frames(cpu, 1)) {
+            return false;
+        }
+        if (cpu.work_ram[opponent_id] == genma && cpu.work_ram[player_hp + 1] == 0x60 &&
+            (scene_callback(cpu) == 0x36EC || scene_callback(cpu) == fight_callback)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 int main(int argc, char **argv) {
     if (argc != 2) {
+        return 1;
+    }
+    if (!reads_open_bus_from_indirect_address()) {
+        std::cerr << "The indirect read did not preserve the open data bus.\n";
         return 1;
     }
     const auto rom = load_hard_battle_rom(argv[1]);
@@ -418,14 +578,81 @@ int main(int argc, char **argv) {
         std::cerr << "The story replay did not start the first fight.\n";
         return 1;
     }
-    constexpr uint8_t next_opponents[] = {6, 3, 8, 5, 2, 4, 7, 10};
+    constexpr uint8_t king = 8;
+    constexpr uint8_t transformed_pantyhose = 11;
+    constexpr uint8_t gosunkugi = 2;
+    constexpr uint8_t mousse = 4;
+    constexpr uint8_t ryoga = 7;
+    constexpr uint8_t pantyhose = 10;
+    struct MatchTransition {
+        uint8_t next_opponent;
+        uint16_t round_end_state = 0;
+        bool check_health_bars = false;
+    };
+    constexpr MatchTransition transitions[] = {
+        {6}, {3}, {king}, {5}, {gosunkugi, 0, true}, {mousse, 0xA637, true},
+        {ryoga, 0xA07F}, {pantyhose, 0xB22D}, {transformed_pantyhose, 0xC8BB},
+    };
     unsigned match = 2;
-    for (const auto opponent : next_opponents) {
-        if (!reach_next_match(cpu) || cpu.work_ram[opponent_id] != opponent ||
+    for (const auto &transition : transitions) {
+        if (!reach_next_match(cpu, transition.round_end_state) ||
+            cpu.work_ram[opponent_id] != transition.next_opponent ||
             !verify_match_input(cpu, frame)) {
             std::cerr << "The story replay did not reach a playable match " << std::dec << match << ".\n";
             return 1;
         }
+        if (transition.check_health_bars && !both_health_bars_visible(frame)) {
+            std::cerr << "The health bars were not visible at the start of match " << std::dec << match << ".\n";
+            return 1;
+        }
         ++match;
+    }
+    if (!finish_story_and_reopen_menu(cpu, frame)) {
+        std::cerr << "The story replay did not reopen the title menu after the credits. Last callback: 0x"
+                  << std::hex << scene_callback(cpu) << ".\n";
+        return 1;
+    }
+
+    constexpr uint16_t shampoo_attacks[] = {0xAA5B, 0xAA49, 0xAAB5, 0xAAC7};
+    constexpr uint16_t ukyo_attacks[] = {0x99F7, 0x9A03};
+    constexpr uint16_t ukyo_follow_up_attacks[] = {0x991D, 0x990B};
+    constexpr uint16_t king_attacks[] = {0xC1AF, 0xC299, 0xC2B5, 0xC2C1, 0xC2CD};
+    constexpr uint16_t genma_attacks[] = {0xBCBB, 0xBDDB, 0xBDB7, 0xBBA1, 0xBBA7, 0xBC3D};
+    constexpr uint16_t gosunkugi_attacks[] = {0xA613, 0xA607, 0xA4E7, 0xA5A7, 0xA5B3};
+    constexpr uint16_t mousse_attacks[] = {0xA05B, 0xA04F, 0xA037, 0x9EEB, 0x9EFD, 0x9FE3, 0x9F57};
+    constexpr uint16_t ryoga_attacks[] = {0xB209, 0xB159, 0xB191};
+    constexpr uint16_t pantyhose_attacks[] = {0xC897, 0xC873, 0xC88B};
+    constexpr uint16_t transformed_pantyhose_attacks[] = {0xCDD1, 0xCDAD, 0xCDC5};
+    if (!replay_opponent_attacks(cpu, audio, 2, 6, shampoo_attacks) ||
+        !replay_opponent_attacks(cpu, audio, 3, 3, ukyo_attacks, 90, true) ||
+        !replay_opponent_attacks(cpu, audio, 3, 3, ukyo_follow_up_attacks) ||
+        !replay_opponent_attacks(cpu, audio, 4, king, king_attacks) ||
+        !replay_opponent_attacks(cpu, audio, 5, 5, genma_attacks) ||
+        !replay_opponent_attacks(cpu, audio, 6, gosunkugi, gosunkugi_attacks) ||
+        !replay_opponent_attacks(cpu, audio, 7, mousse, mousse_attacks) ||
+        !replay_opponent_attacks(cpu, audio, 8, ryoga, ryoga_attacks) ||
+        !replay_opponent_attacks(cpu, audio, 9, pantyhose, pantyhose_attacks) ||
+        !replay_opponent_attacks(cpu, audio, 10, transformed_pantyhose, transformed_pantyhose_attacks)) {
+        std::cerr << "An opponent attack replay failed.\n";
+        return 1;
+    }
+
+    if (!replay_genma_continue(cpu, audio)) {
+        std::cerr << "The replay did not reach Continue and a rematch after losing to Genma.\n";
+        return 1;
+    }
+
+    if (!start_first_match(cpu, audio) || !reach_next_match(cpu) || cpu.work_ram[opponent_id] != 6 ||
+        !advance_frames(cpu, 70, JOYPAD_RIGHT) || !advance_frames(cpu, 180, JOYPAD_DOWN) ||
+        scene_callback(cpu) != fight_callback) {
+        std::cerr << "Shampoo's close-range replay stopped the fight.\n";
+        return 1;
+    }
+
+    if (!start_first_match(cpu, audio) || !reach_next_match(cpu) || !verify_match_input(cpu, frame) ||
+        !reach_next_match(cpu) || !verify_match_input(cpu, frame) || !advance_frames(cpu, 300) ||
+        !reach_next_match(cpu) || cpu.work_ram[opponent_id] != king || !verify_match_input(cpu, frame)) {
+        std::cerr << "The replay with a longer third match did not reach a playable fourth match.\n";
+        return 1;
     }
 }

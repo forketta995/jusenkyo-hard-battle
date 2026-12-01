@@ -82,9 +82,10 @@ active registers. The renderer also composites the main-screen sprites from
 OAM, their VRAM tiles, and their CGRAM palettes. The original title menu
 and 1P dialogue run through the game's code. The original character select
 screen then loads its portraits, cursor and graphics. Horizontal DMA applies
-its palette changes by scanline. The renderer samples the other display
-state for the whole frame. Raster timing is approximate at native block
-boundaries and the compositor uses the Mode 1 main screen.
+its palette changes by scanline. When the main-screen layers change during
+active display, the renderer also uses the layer mask and scroll positions
+captured at the start of each scanned line. Raster timing is approximate at
+native block boundaries and the compositor uses the Mode 1 main screen.
 
 Ranma's opening cutscene uses the same 1P script runner. The translated game
 loads each portrait and types dialogue through its original text callbacks,
@@ -96,10 +97,10 @@ The fight runs the cartridge's movement, animation, AI, and damage routines.
 With the clocked SPC700 attached, the arena waits for the announcer through
 the game's original sound protocol.
 Round results, the rematch and the continue menu use the original game code.
-In the USA preview, wins in the first seven matches advance through the victory
-screen and load the next opponent and arena from the cartridge. A replay checks
-each transition, the first movement inputs, and visible frames through the
-eighth match.
+In the USA preview, wins in the first nine matches load the next opponent and
+arena from the cartridge. A replay checks each transition, movement and visible
+frames. After the tenth win, it lets the credits run, advances the ending with
+Start and checks that the title is visible and Start opens the main menu.
 
 The object layout and draw order were checked against the
 [ares object implementation](https://github.com/ares-emulator/ares/blob/master/ares/sfc/ppu/object.cpp).
