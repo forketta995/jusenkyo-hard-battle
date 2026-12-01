@@ -62,6 +62,7 @@ typedef struct {
     bool joypad_busy;
     bool running_frames;
     bool apply_preview_patches;
+    uint8_t data_bus_latch;
     bool unmapped_access;
     uint32_t unmapped_address;
 } Cpu65816;
@@ -107,6 +108,7 @@ void cpu_shift_indexed_x_right(Cpu65816 *cpu, uint16_t offset);
 void cpu_shift_direct_left(Cpu65816 *cpu, uint8_t offset);
 void cpu_shift_indexed_x_left(Cpu65816 *cpu, uint16_t offset);
 void cpu_rotate_direct_left(Cpu65816 *cpu, uint8_t offset);
+void cpu_rotate_direct_right(Cpu65816 *cpu, uint8_t offset);
 void cpu_rotate_direct_indexed_x_left(Cpu65816 *cpu, uint8_t offset);
 void cpu_rotate_accumulator_left(Cpu65816 *cpu);
 void cpu_rotate_accumulator_right(Cpu65816 *cpu);

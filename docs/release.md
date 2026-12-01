@@ -1,31 +1,40 @@
-# First alpha release
+# Hard Battle alpha release
 
-Proposed tag `v0.1.0-alpha.1`.
+Proposed tag `v0.1.0-alpha.2` and title **Jusenkyo Hard Battle v0.1.0-alpha.2**.
+Mark it as a pre-release.
 
 ## Release notes
 
-- Build the Windows preview locally from a USA or Japan revision 0 ROM.
-- Play from the title through Ranma's opening cutscene and first match against
-  Akane, with original stereo audio, pause, and Continue.
-- Optionally load the Japanese title graphic in the USA preview using a second
-  local ROM.
-- Requires Python 3.11 or later and, on Windows, either Visual Studio 2019 or later
-  with the C++ workload or CMake 3.20 or later, Ninja, and 64-bit MinGW-w64.
-  The builder is currently distributed as a ZIP of source and configuration.
+- USA revision 0 covers all ten matches in Ranma's 1P route, including the
+  second Pantyhose fight, credits and return to the title. Automated replays
+  verify transitions by forcing round results.
+- Fixes fighter and projectile updates, health bars and round progression.
+- Japan revision 0 remains experimental with coverage through the first
+  match, pause, Continue and rematch. The USA preview can load the Japanese
+  title graphic from a second local ROM.
+- See the README for progress on other modes and editions. Build the preview
+  locally with your own ROM using the tools for your platform. Linux and
+  macOS support remains experimental.
 
 ## Package and verify
 
-Run these commands from the repository root.
+From the repository root, build a source ZIP and write its checksum.
 
 ```powershell
-python tools/package_builder.py --out dist/jusenkyo-hard-battle-builder-v0.1.0-alpha.1-windows.zip
-Get-FileHash -Algorithm SHA256 -LiteralPath dist/jusenkyo-hard-battle-builder-v0.1.0-alpha.1-windows.zip
+$archive = 'dist/jusenkyo-hard-battle-builder-v0.1.0-alpha.2-windows.zip'
+python tools/package_builder.py --out $archive
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash.ToLowerInvariant()
+"$hash  $(Split-Path -Leaf $archive)" | Set-Content -Encoding ascii -LiteralPath "$archive.sha256"
 ```
 
-Extract the ZIP to a fresh directory and follow [the builder instructions](local-builder.md)
-with each supported ROM. Run the repository tests in separate USA and Japan
-build directories. Add `RAMMA_HARD_BATTLE_TITLE_GRAPHIC_ROM` to the USA build
-to include the mixed-title test.
+Extract the ZIP to a fresh directory and follow the [local builder instructions](local-builder.md)
+with each supported ROM. Run the tests from the checkout in separate USA and
+Japan build directories. Set `RAMMA_HARD_BATTLE_TITLE_GRAPHIC_ROM` to the
+Japan ROM on the USA test build to include the mixed-title test.
 
-Attach the builder ZIP and its SHA-256 to the GitHub release. Keep local ROMs,
-generated C, built executables, and local ROM paths outside the release assets.
+Attach the ZIP and its checksum to the GitHub release. The Hub looks for
+`jusenkyo-hard-battle-builder-{tag}-windows.zip` and checks GitHub's asset
+digest. The same source ZIP contains the builder for Windows, Linux and macOS.
+Keep local ROMs, generated C, binaries, debugging tools and local paths out of
+the release assets.

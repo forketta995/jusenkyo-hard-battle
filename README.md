@@ -4,16 +4,23 @@ A static recompilation preview for the SNES fighting game *Ranma ½: Hard
 Battle*. The builder generates and compiles the game code on the player's
 computer from a local ROM, on Windows, macOS or Linux.
 
-## Preview scope
+## Playable progress
 
-| Edition | Verified path |
-| --- | --- |
-| USA revision 0 | Title, menu, character select, Ranma's opening cutscene, and the first match against Akane. |
-| Japan revision 0 | The same opening path through the first match, pause, Continue, and rematch. |
+This table tracks the source checkout. Each published build lists its coverage
+in its release notes.
 
-Both editions use the cartridge's original sound driver. The USA build can
-optionally load the Japanese title graphic from a second local ROM. PAL
-editions and assets swapping are planned.
+| Edition | 1P · Ranma's story | 2P Versus | Team Challenge |
+| --- | --- | --- | --- |
+| USA revision 0 | `██████████` **10/10 wins** · Final victory and return to title verified by replay | `░░░░` **0/4** · Menu cursor verified | `░░░░` **0/4** · Gameplay pending |
+| Japan revision 0 | `▓░░░░░░░░░` **0/10 wins** · First match, pause, Continue, and rematch verified | `░░░░` **0/4** · Gameplay pending | `░░░░` **0/4** · Gameplay pending |
+| Europe (PAL) | `░░░░░░░░░░` **0/10 wins** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░` **0/4** · ROM profile pending |
+
+`█` marks a verified win or milestone, `▓` a match with a verified start, and
+`░` coverage still pending. For 2P and Team Challenge, the milestones are mode
+entry, character or team selection, a playable match, and match results.
+
+The USA and Japan previews use the cartridge's original sound driver. The USA
+build can optionally load the Japanese title graphic from a second local ROM.
 
 ## Build and play
 

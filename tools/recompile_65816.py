@@ -10,6 +10,9 @@ import tomllib
 import zlib
 
 
+DEFAULT_ANALYSIS_STATE_LIMIT = 750_000
+
+
 IMPLIED = {
     0x08: "cpu_push_status(cpu)",
     0x0A: "cpu_shift_accumulator_left(cpu)",
@@ -85,6 +88,7 @@ OPERAND = {
     0x63: (1, "cpu_add_accumulator_stack_relative"),
     0x64: (1, "cpu_store_zero_direct"),
     0x65: (1, "cpu_add_accumulator_direct"),
+    0x66: (1, "cpu_rotate_direct_right"),
     0x6D: (2, "cpu_add_accumulator_absolute"),
     0x6F: (3, "cpu_add_accumulator_long"),
     0x71: (1, "cpu_add_accumulator_indirect_indexed_y"),
@@ -269,7 +273,7 @@ def decode_block(rom, entry, state, returns, stops, conditional_stops, indexed_j
                 if emulation:
                     status |= 0x30
             elif opcode in (
-                0x06, 0x1E, 0x26, 0x36, 0x46, 0x5E, 0x63, 0x65, 0x6D, 0x6F, 0x71, 0x72, 0x75, 0x79, 0x7D,
+                0x06, 0x1E, 0x26, 0x36, 0x46, 0x5E, 0x63, 0x65, 0x66, 0x6D, 0x6F, 0x71, 0x72, 0x75, 0x79, 0x7D,
                 0xC3, 0xC4, 0xC5, 0xCD, 0xCF, 0xD1, 0xD5, 0xD9, 0xDD, 0xDF,
                 0xE3, 0xE4, 0xE5, 0xED, 0xF2, 0xF9, 0xFD
             ):
@@ -402,7 +406,8 @@ def decode_block(rom, entry, state, returns, stops, conditional_stops, indexed_j
 
 
 def translate(rom, stops, conditional_stops, indexed_jumps, stack_dispatches,
-              interrupt_entries, interrupt_returns, preview_overrides, symbol_prefix):
+              interrupt_entries, interrupt_returns, preview_overrides, symbol_prefix,
+              state_limit=DEFAULT_ANALYSIS_STATE_LIMIT):
     entry = reset_address(rom)
     pending = deque([(entry, (True, None, 0x34, ()), ())])
     for interrupt in interrupt_entries:
@@ -413,7 +418,7 @@ def translate(rom, stops, conditional_stops, indexed_jumps, stack_dispatches,
         item = pending.popleft()
         if item in visited:
             continue
-        if len(visited) >= 750000:
+        if len(visited) >= state_limit:
             raise ValueError(f"Boot analysis exceeded the state limit near {item[0]:06X} with {len(item[2])} pending returns.")
         visited.add(item)
         address, state, returns = item
@@ -511,6 +516,9 @@ def main():
         symbol_prefix = config["symbol_prefix"]
         if not isinstance(symbol_prefix, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", symbol_prefix):
             raise ValueError("symbol_prefix must start with a lowercase ASCII letter and contain only lowercase letters, digits, and underscores.")
+        state_limit = config.get("analysis_state_limit", DEFAULT_ANALYSIS_STATE_LIMIT)
+        if type(state_limit) is not int or state_limit < 1:
+            raise ValueError("analysis_state_limit must be a positive integer.")
         generated_root = args.build_dir / "src" / "generated"
         output = args.output.resolve()
         if not output.is_relative_to(generated_root.resolve()) or output.suffix != ".c":
@@ -536,7 +544,7 @@ def main():
             preview_overrides[override["address"]] = override
         source = translate(
             rom, set(config["boot_checkpoints"]), conditional_stops, jumps, dispatches,
-            config.get("interrupt_entries", []), interrupt_returns, preview_overrides, symbol_prefix,
+            config.get("interrupt_entries", []), interrupt_returns, preview_overrides, symbol_prefix, state_limit,
         )
         write_generated(output, source)
     except (OSError, ValueError, KeyError) as error:
