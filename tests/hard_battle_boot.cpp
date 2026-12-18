@@ -1,5 +1,6 @@
 #include "hard_battle_program.h"
 #include "hard_battle_rom.h"
+#include "hard_battle_replay_video.h"
 #include "snes_audio.h"
 #include "snes_frame.h"
 
@@ -21,6 +22,20 @@ bool reads_open_bus_from_indirect_address() {
     }
     cpu_load_accumulator_long(&cpu, 0x016000);
     return cpu.unmapped_access && cpu.unmapped_address == 0x016000;
+}
+
+bool respects_vram_write_window() {
+    SnesPpu ppu{};
+    ppu.scanline = 100;
+    ppu.registers[0x15] = 0x80;
+    ppu.vram_address = 1;
+    if (!snes_ppu_write(ppu, 0x2118, 0x12) || !snes_ppu_write(ppu, 0x2119, 0x34) ||
+        ppu.vram[2] != 0 || ppu.vram[3] != 0 || ppu.vram_address != 2) {
+        return false;
+    }
+    ppu.scanline = 225;
+    return snes_ppu_write(ppu, 0x2118, 0x56) && snes_ppu_write(ppu, 0x2119, 0x78) &&
+           ppu.vram[4] == 0x56 && ppu.vram[5] == 0x78 && ppu.vram_address == 3;
 }
 
 bool advance_frames(Cpu65816 &cpu, int count, uint16_t buttons = 0) {
@@ -280,23 +295,6 @@ bool verify_match_input(Cpu65816 &cpu, SnesFrame &frame) {
            std::ranges::any_of(frame.pixels, [&frame](uint32_t pixel) {
                return pixel != frame.pixels.front();
            });
-}
-
-bool both_health_bars_visible(const SnesFrame &frame) {
-    const auto bar_fill = [](uint32_t pixel) {
-        const unsigned red = (pixel >> 16) & 0xFF;
-        const unsigned green = (pixel >> 8) & 0xFF;
-        const unsigned blue = pixel & 0xFF;
-        return red >= 192 && green >= 96 && green <= 224 && blue < 128;
-    };
-    for (int y = 12; y < 44; ++y) {
-        const auto row = frame.pixels.begin() + y * SnesFrame::width;
-        if (std::count_if(row + 20, row + 106, bar_fill) >= 60 &&
-            std::count_if(row + 150, row + 236, bar_fill) >= 60) {
-            return true;
-        }
-    }
-    return false;
 }
 
 bool finish_story_and_reopen_menu(Cpu65816 &cpu, SnesFrame &frame) {
@@ -581,6 +579,10 @@ int main(int argc, char **argv) {
     }
     if (!reads_open_bus_from_indirect_address()) {
         std::cerr << "The indirect read did not preserve the open data bus.\n";
+        return 1;
+    }
+    if (!respects_vram_write_window()) {
+        std::cerr << "VRAM port writes did not respect blanking and address increments.\n";
         return 1;
     }
     const auto rom = load_hard_battle_rom(argv[1]);
