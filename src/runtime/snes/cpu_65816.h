@@ -23,12 +23,16 @@ enum {
 
 enum {
     JOYPAD_B = 0x8000,
+    JOYPAD_Y = 0x4000,
     JOYPAD_START = 0x1000,
     JOYPAD_UP = 0x0800,
     JOYPAD_DOWN = 0x0400,
     JOYPAD_LEFT = 0x0200,
     JOYPAD_RIGHT = 0x0100,
     JOYPAD_A = 0x0080,
+    JOYPAD_X = 0x0040,
+    JOYPAD_L = 0x0020,
+    JOYPAD_R = 0x0010,
 };
 
 typedef struct {
@@ -188,6 +192,7 @@ void cpu_store_accumulator_long_indexed_x(Cpu65816 *cpu, uint32_t address);
 void cpu_store_zero(Cpu65816 *cpu, uint16_t address);
 void cpu_store_zero_indexed_x(Cpu65816 *cpu, uint16_t address);
 void cpu_test_and_set_absolute(Cpu65816 *cpu, uint16_t address);
+void cpu_test_and_reset_absolute(Cpu65816 *cpu, uint16_t address);
 void cpu_store_accumulator_direct(Cpu65816 *cpu, uint8_t address);
 void cpu_store_accumulator_direct_indexed_x(Cpu65816 *cpu, uint8_t offset);
 void cpu_store_accumulator_indirect_long(Cpu65816 *cpu, uint8_t offset);

@@ -4,8 +4,10 @@
 #include "snes_frame.h"
 
 #include <algorithm>
+#include <array>
 #include <iostream>
 #include <span>
+#include <string_view>
 
 namespace {
 bool reads_open_bus_from_indirect_address() {
@@ -49,6 +51,13 @@ bool has_dialogue_text(const SnesFrame &frame) {
     return std::count_if(start, frame.pixels.end(), [](uint32_t pixel) { return pixel != 0; }) > 100;
 }
 
+bool select_ranma_from_menu(Cpu65816 &cpu, int cutscene_frames) {
+    return advance_frames(cpu, 1, JOYPAD_START) && advance_frames(cpu, 669) &&
+           advance_frames(cpu, 1, JOYPAD_START) && advance_frames(cpu, 269) &&
+           advance_frames(cpu, 1, JOYPAD_A) && advance_frames(cpu, cutscene_frames) &&
+           advance_frames(cpu, 1, JOYPAD_START);
+}
+
 bool start_fight_replay(Cpu65816 &cpu, int cutscene_frames, SnesAudio *audio = nullptr) {
     const auto *rom = cpu.rom;
     const auto rom_size = cpu.rom_size;
@@ -70,14 +79,14 @@ bool start_fight_replay(Cpu65816 &cpu, int cutscene_frames, SnesAudio *audio = n
     // Replay the inputs that triggered Akane's close-range counter.
     constexpr InputSpan approach[] = {
         {180, 0}, {4, JOYPAD_START}, {27, 0}, {1, JOYPAD_RIGHT}, {12, 0}, {1, JOYPAD_LEFT},
-        {35, 0}, {1, JOYPAD_START}, {669, 0}, {1, JOYPAD_START}, {269, 0}, {1, JOYPAD_A},
+        {35, 0},
     };
     for (const auto &input : approach) {
         if (!advance_frames(cpu, input.frames, input.buttons)) {
             return false;
         }
     }
-    return advance_frames(cpu, cutscene_frames) && advance_frames(cpu, 1, JOYPAD_START);
+    return select_ranma_from_menu(cpu, cutscene_frames);
 }
 
 bool replay_close_range(Cpu65816 &cpu) {
@@ -397,8 +406,177 @@ bool replay_genma_continue(Cpu65816 &cpu, SnesAudio &audio) {
     return false;
 }
 
+bool verify_pad_presets(Cpu65816 &cpu, unsigned port) {
+    const unsigned pad_type = 0x00F6 + port * 2;
+    const unsigned selection = 0x1960 + port * 2;
+    const unsigned first_assignment = 0x196A + port * 2;
+    const unsigned preset_row = port == 0 ? 5 : 0;
+    constexpr std::array<uint8_t, 7> presets[] = {
+        {0, 2, 4, 3, 1, 1, 0},
+        {0, 2, 0, 3, 1, 1, 4},
+    };
+    const auto tap = [&cpu, port](uint16_t button) {
+        cpu.joypad_input[1] = port == 1 ? button : 0;
+        const bool pressed = advance_frames(cpu, 1, port == 0 ? button : 0);
+        cpu.joypad_input[1] = 0;
+        return pressed && advance_frames(cpu, 12);
+    };
+    const auto matches = [&cpu, first_assignment](const auto &preset) {
+        for (size_t index = 0; index < preset.size(); ++index) {
+            if (cpu.work_ram[first_assignment + index * 4] != preset[index]) {
+                return false;
+            }
+        }
+        return true;
+    };
+    for (unsigned type = 0; type < std::size(presets); ++type) {
+        if (cpu.work_ram[pad_type] != type && !tap(JOYPAD_RIGHT)) {
+            return false;
+        }
+        if (!tap(JOYPAD_Y) || !matches(presets[type]) ||
+            !tap(JOYPAD_DOWN) || cpu.work_ram[selection] != preset_row + 1 ||
+            !tap(JOYPAD_RIGHT) || matches(presets[type]) ||
+            !tap(JOYPAD_UP) || cpu.work_ram[selection] != preset_row ||
+            !tap(JOYPAD_Y) || !matches(presets[type])) {
+            std::cerr << "Controller " << port + 1 << " preset " << type
+                      << " did not restore its original assignments.\n";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool verify_options(Cpu65816 &cpu, const SnesFrame &title_menu, unsigned timer_setting) {
+    constexpr unsigned menu_selection = 0x00F2;
+    constexpr unsigned game_level = 0x1964;
+    constexpr unsigned active_game_level = 0x00E8;
+    constexpr unsigned time_limit = 0x00EA;
+    constexpr unsigned options_selection = 0x1960;
+    constexpr unsigned sound_mode = 0x00F4;
+    constexpr unsigned pad_type = 0x00F6;
+    constexpr unsigned pad_a_action = 0x196A;
+    constexpr unsigned active_pad_a_mask = 0x00C4;
+    constexpr unsigned ranma_y = 0x0768;
+    constexpr uint8_t jump_action = 4;
+    constexpr uint8_t jump_mask = 8;
+    constexpr unsigned round_timer = 0x18FA;
+    constexpr uint8_t initial_timers[] = {0x99, 0x99, 0x59, 0x29};
+    constexpr uint16_t options_callback = 0xA6F1;
+    constexpr uint16_t title_menu_callback = 0xA1DB;
+    for (unsigned option = 1; option <= 3; ++option) {
+        if (!advance_frames(cpu, 1, JOYPAD_RIGHT) || !advance_frames(cpu, 12) ||
+            cpu.work_ram[menu_selection] != option) {
+            std::cerr << "The title cursor did not reach menu item " << option << ".\n";
+            return false;
+        }
+    }
+    if (!advance_frames(cpu, 1, JOYPAD_START) || !advance_frames(cpu, 150)) {
+        return false;
+    }
+    SnesFrame options_frame;
+    if (scene_callback(cpu) != options_callback || !snes_render_mode1(cpu.ppu, options_frame) ||
+        title_menu.pixels == options_frame.pixels ||
+        std::ranges::all_of(options_frame.pixels, [&options_frame](uint32_t pixel) {
+            return pixel == options_frame.pixels.front();
+        })) {
+        std::cerr << "The title menu did not open a visible options screen.\n";
+        return false;
+    }
+
+    unsigned selected_level = cpu.work_ram[game_level];
+    for (unsigned change = 0; change < 4; ++change) {
+        selected_level = (selected_level + 1) % 3;
+        if (!advance_frames(cpu, 1, JOYPAD_RIGHT) || !advance_frames(cpu, 12) ||
+            cpu.work_ram[game_level] != selected_level) {
+            std::cerr << "The options screen did not cycle the difficulty.\n";
+            return false;
+        }
+    }
+    if (!advance_frames(cpu, 1, JOYPAD_DOWN) || !advance_frames(cpu, 12) ||
+        cpu.work_ram[options_selection] != 1) {
+        std::cerr << "The options screen did not change difficulty and select Time.\n";
+        return false;
+    }
+    for (unsigned attempts = 0; attempts < 3 && cpu.work_ram[time_limit] != timer_setting; ++attempts) {
+        if (!advance_frames(cpu, 1, JOYPAD_RIGHT) || !advance_frames(cpu, 12)) {
+            return false;
+        }
+    }
+    for (unsigned option = 2; option <= 4; ++option) {
+        if (!advance_frames(cpu, 1, JOYPAD_DOWN) || !advance_frames(cpu, 12) ||
+            cpu.work_ram[options_selection] != option) {
+            std::cerr << "The options cursor did not reach Sound Mode.\n";
+            return false;
+        }
+    }
+    const uint8_t selected_sound = cpu.work_ram[sound_mode] ^ 1;
+    if (!advance_frames(cpu, 1, JOYPAD_RIGHT) || !advance_frames(cpu, 12) ||
+        cpu.work_ram[sound_mode] != selected_sound ||
+        !advance_frames(cpu, 1, JOYPAD_DOWN) || !advance_frames(cpu, 12) ||
+        cpu.work_ram[options_selection] != 5 || !verify_pad_presets(cpu, 0) || !verify_pad_presets(cpu, 1)) {
+        std::cerr << "The options screen did not change sound mode and restore the pad presets.\n";
+        return false;
+    }
+    const uint8_t selected_pad = cpu.work_ram[pad_type];
+    if (!advance_frames(cpu, 1, JOYPAD_DOWN) || !advance_frames(cpu, 12) ||
+        cpu.work_ram[options_selection] != 6) {
+        std::cerr << "The options cursor did not reach the A-button assignment.\n";
+        return false;
+    }
+    for (unsigned attempts = 0; attempts < 4 && cpu.work_ram[pad_a_action] != jump_action; ++attempts) {
+        if (!advance_frames(cpu, 1, JOYPAD_RIGHT) || !advance_frames(cpu, 12)) {
+            return false;
+        }
+    }
+    if (cpu.work_ram[time_limit] != timer_setting || !advance_frames(cpu, 1, JOYPAD_START) ||
+        !advance_frames(cpu, 150) || scene_callback(cpu) != title_menu_callback ||
+        cpu.work_ram[active_game_level] != selected_level + 1 || cpu.work_ram[time_limit] != timer_setting ||
+        cpu.work_ram[sound_mode] != selected_sound || cpu.work_ram[pad_type] != selected_pad ||
+        cpu.work_ram[active_pad_a_mask] != jump_mask) {
+        std::cerr << "Options did not preserve the selected settings on exit.\n";
+        return false;
+    }
+    for (unsigned moves = 0; moves < 3 && cpu.work_ram[menu_selection] != 0; ++moves) {
+        if (!advance_frames(cpu, 1, JOYPAD_LEFT) || !advance_frames(cpu, 12)) {
+            return false;
+        }
+    }
+    if (cpu.work_ram[menu_selection] != 0 || !select_ranma_from_menu(cpu, 149)) {
+        return false;
+    }
+    bool initialized_round_timer = false;
+    for (int frames = 0; frames < 760 && scene_callback(cpu) != fight_callback; ++frames) {
+        if (!advance_frames(cpu, 1)) {
+            return false;
+        }
+        initialized_round_timer |= cpu.work_ram[round_timer] == initial_timers[timer_setting];
+    }
+    if (scene_callback(cpu) != fight_callback || cpu.work_ram[active_game_level] != selected_level + 1 ||
+        !initialized_round_timer) {
+        std::cerr << "The first fight did not use the options selected in the menu (scene 0x"
+                  << std::hex << scene_callback(cpu) << ", difficulty "
+                  << static_cast<unsigned>(cpu.work_ram[active_game_level]) << ", timer 0x"
+                  << static_cast<unsigned>(cpu.work_ram[round_timer]) << ").\n";
+        return false;
+    }
+    const uint8_t floor_y = cpu.work_ram[ranma_y];
+    if (!advance_frames(cpu, 12, JOYPAD_A) || cpu.work_ram[ranma_y] == floor_y) {
+        std::cerr << "Ranma did not jump with the remapped A button.\n";
+        return false;
+    }
+    const auto timer_before = cpu.work_ram[round_timer];
+    if (!advance_frames(cpu, 90) || scene_callback(cpu) != fight_callback ||
+        (timer_setting == 0 ? cpu.work_ram[round_timer] != timer_before : cpu.work_ram[round_timer] >= timer_before)) {
+        std::cerr << "The round timer did not respect the selected mode.\n";
+        return false;
+    }
+    return true;
+}
+
 int main(int argc, char **argv) {
-    if (argc != 2) {
+    const bool options_only = argc == 4 && std::string_view(argv[2]) == "--options" &&
+                              std::string_view(argv[3]).size() == 1 && argv[3][0] >= '0' && argv[3][0] <= '3';
+    if (argc != 2 && !options_only) {
         return 1;
     }
     if (!reads_open_bus_from_indirect_address()) {
@@ -449,6 +627,9 @@ int main(int argc, char **argv) {
         !snes_render_mode1(cpu.ppu, menu) || frame.pixels == menu.pixels) {
         std::cerr << "Start did not open the original title menu.\n";
         return 1;
+    }
+    if (options_only) {
+        return verify_options(cpu, menu, static_cast<unsigned>(argv[3][0] - '0')) ? 0 : 1;
     }
     constexpr unsigned menu_selection = 0xF2;
     if (!advance_frames(cpu, 1, JOYPAD_RIGHT) || !advance_frames(cpu, 12) ||

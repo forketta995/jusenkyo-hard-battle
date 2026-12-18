@@ -161,6 +161,10 @@ uint16_t keyboard_button(SDL_Scancode key) {
     case SDL_SCANCODE_RIGHT: return JOYPAD_RIGHT;
     case SDL_SCANCODE_Z: return JOYPAD_B;
     case SDL_SCANCODE_X: return JOYPAD_A;
+    case SDL_SCANCODE_A: return JOYPAD_Y;
+    case SDL_SCANCODE_S: return JOYPAD_X;
+    case SDL_SCANCODE_Q: return JOYPAD_L;
+    case SDL_SCANCODE_W: return JOYPAD_R;
     default: return 0;
     }
 }
@@ -174,6 +178,10 @@ uint16_t gamepad_button(Uint8 button) {
     case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return JOYPAD_RIGHT;
     case SDL_GAMEPAD_BUTTON_SOUTH: return JOYPAD_B;
     case SDL_GAMEPAD_BUTTON_EAST: return JOYPAD_A;
+    case SDL_GAMEPAD_BUTTON_WEST: return JOYPAD_Y;
+    case SDL_GAMEPAD_BUTTON_NORTH: return JOYPAD_X;
+    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return JOYPAD_L;
+    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return JOYPAD_R;
     default: return 0;
     }
 }

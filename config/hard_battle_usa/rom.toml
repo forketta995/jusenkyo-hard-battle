@@ -6,7 +6,7 @@ analysis_state_limit = 4_000_000
 # Stop on alternate paths and cartridge assertions outside preview coverage.
 boot_checkpoints = [
     0xC00033, 0xC013BF, 0xC01C9E,
-    0xC06303, 0xC067D3, 0xC09750, 0xC09B87, 0xC0A30F, 0xC0A35A, 0xC0A3A5, 0xC0BEBF,
+    0xC06303, 0xC067D3, 0xC09750, 0xC09B87, 0xC0A30F, 0xC0A35A, 0xC0BEBF,
 ]
 
 [[conditional_checkpoints]]
@@ -83,7 +83,7 @@ return_address = 0xC02043
 [[stack_dispatches]]
 # This scheduler runs dialogue, scene tasks, and fighter projectiles.
 address = 0xC02065
-targets = [0xC02E6F, 0xC06EC6, 0xC06F8A, 0xC06FFA, 0xC078D5, 0xC078EA, 0xC07C4F, 0xC0820B, 0xC08220, 0xC0B985, 0xC0B9A8, 0xC0B9CE, 0xC0BE18, 0xC0BE36, 0xC0BE47, 0xC0BE74]
+targets = [0xC02E6F, 0xC06EC6, 0xC06F8A, 0xC06FFA, 0xC078D5, 0xC078EA, 0xC07C4F, 0xC0820B, 0xC08220, 0xC0A4CE, 0xC0A589, 0xC0B985, 0xC0B9A8, 0xC0B9CE, 0xC0BE18, 0xC0BE36, 0xC0BE47, 0xC0BE74]
 return_address = 0xC02066
 
 [[stack_dispatches]]
@@ -244,7 +244,7 @@ targets = [
     0xC06D0E, 0xC06D2C, 0xC06DDA,
     0xC06E33, 0xC06E6B, 0xC07549, 0xC07606, 0xC07642, 0xC0769E, 0xC077F9, 0xC07AD4,
     0xC09FD7, 0xC0A0FE, 0xC0A116,
-    0xC0A1BB, 0xC0A1DB, 0xC0A26C, 0xC0A9C6, 0xC0AA9B, 0xC0AB64, 0xC0ABD1, 0xC0AC59,
+    0xC0A1BB, 0xC0A1DB, 0xC0A26C, 0xC0A6F1, 0xC0A9C6, 0xC0AA9B, 0xC0AB64, 0xC0ABD1, 0xC0AC59,
     0xC0AF89, 0xC0B2A1, 0xC0B321, 0xC0B382, 0xC0B551, 0xC0B578,
     0xC0B59D,
 ]
@@ -438,7 +438,7 @@ targets = [0xC05938, 0xC0602C, 0xC060AB]
 return_address = 0xC058FC
 
 [[stack_dispatches]]
-# The first two opening-scene tables select the same text and object dispatcher.
+# The settings display and opening-scene tables use the same text and object dispatcher.
 address = 0xC0B229
 targets = [0xC0B195]
 return_address = 0xC0B22A
@@ -450,3 +450,23 @@ targets = [0xC0A85F, 0xC0A87E, 0xC0A950, 0xC0A8F5]
 return_address = 0xC0B1C6
 # The nested call loops over plain text records without callbacks.
 non_recursive = true
+
+[[stack_dispatches]]
+# The settings descriptors supply callbacks for input, cursor updates, and rendering.
+address = 0xC0B1E7
+targets = [0xC0A9C0]
+return_address = 0xC0B1E8
+
+[[stack_dispatches]]
+address = 0xC0B1FA
+targets = [0xC0A981]
+return_address = 0xC0B1FB
+
+[[stack_dispatches]]
+address = 0xC0B210
+targets = [0xC0A9BA]
+return_address = 0xC0B211
+
+[[stack_dispatches]]
+address = 0xC0B218
+targets = [0xC0B195]

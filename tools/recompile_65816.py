@@ -81,6 +81,7 @@ OPERAND = {
     0xCE: (2, "cpu_decrement_absolute"),
     0x06: (1, "cpu_shift_direct_left"),
     0x0C: (2, "cpu_test_and_set_absolute"),
+    0x1C: (2, "cpu_test_and_reset_absolute"),
     0x26: (1, "cpu_rotate_direct_left"),
     0x36: (1, "cpu_rotate_direct_indexed_x_left"),
     0x46: (1, "cpu_shift_direct_right"),

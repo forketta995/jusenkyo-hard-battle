@@ -9,15 +9,21 @@ computer from a local ROM, on Windows, macOS or Linux.
 This table tracks the source checkout. Each published build lists its coverage
 in its release notes.
 
-| Edition | 1P · Ranma's story | 2P Versus | Team Challenge |
-| --- | --- | --- | --- |
-| USA revision 0 | `██████████` **10/10 wins** · Final victory and return to title verified by replay | `░░░░` **0/4** · Menu cursor verified | `░░░░` **0/4** · Gameplay pending |
-| Japan revision 0 | `▓░░░░░░░░░` **0/10 wins** · First match, pause, Continue, and rematch verified | `░░░░` **0/4** · Gameplay pending | `░░░░` **0/4** · Gameplay pending |
-| Europe (PAL) | `░░░░░░░░░░` **0/10 wins** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░` **0/4** · ROM profile pending |
+| Edition | 1P · Ranma's story | 2P Versus | Team Challenge | Options |
+| --- | --- | --- | --- | --- |
+| USA revision 0 | `██████████` **10/10 wins** · Final victory and return to title verified by replay | `░░░░` **0/4** · Menu cursor verified | `░░░░` **0/4** · Gameplay pending | `█████` **5/5 settings** · First controller playable |
+| Japan revision 0 | `▓░░░░░░░░░` **0/10 wins** · First match, pause, Continue, and rematch verified | `░░░░` **0/4** · Gameplay pending | `░░░░` **0/4** · Gameplay pending | `░░░░░` **0/5** · Pending |
+| Europe (PAL) | `░░░░░░░░░░` **0/10 wins** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░░` **0/5** · ROM profile pending |
 
 `█` marks a verified win or milestone, `▓` a match with a verified start, and
 `░` coverage still pending. For 2P and Team Challenge, the milestones are mode
 entry, character or team selection, a playable match, and match results.
+
+On USA revision 0, replays verify all difficulty and timer settings, the
+A/B controller presets and a custom jump assignment in the first fight.
+The audio tests exercise the Music and Voice selectors and verify audio
+playback and stereo/mono output. The second controller's preset reset is
+verified at the SNES input port, with host support planned for 2P.
 
 The USA and Japan previews use the cartridge's original sound driver. The USA
 build can optionally load the Japanese title graphic from a second local ROM.
@@ -32,9 +38,10 @@ the "Desktop development with C++" workload, or CMake 3.20 or later, Ninja and
 python tools/build_hard_battle.py --rom 'C:\Games\Ranma Hard Battle (USA).sfc' --out 'build/preview-usa'
 ```
 
-Open `build/preview-usa/hard_battle_preview.exe`. Use Enter for Start, the
-arrow keys for movement, and Z and X for the SNES B and A buttons. Escape
-closes the preview. F5 returns to the startup sequence.
+Open `build/preview-usa/hard_battle_preview.exe`. Use Enter for Start and the
+arrow keys for the D-pad. The keyboard maps Z, X, A, S, Q and W to the SNES
+buttons B, A, Y, X, L and R, respectively. Escape closes the preview.
+F5 returns to the startup sequence.
 
 ### macOS and Linux (SDL3)
 
@@ -47,9 +54,9 @@ python3 tools/build_hard_battle.py --rom ~/Games/'Ranma 1-2 - Hard Battle (USA).
 ./build/preview-usa/hard_battle_preview
 ```
 
-The keyboard layout matches Windows. A gamepad also works: D-pad, Start,
-South for B, East for A, Back to restart. F12 saves the current frame as a
-BMP beside the executable.
+The keyboard layout matches Windows. For gamepads, South, East, West and North
+map to B, A, Y and X. The shoulder buttons map to L and R. Use Back to
+restart and F12 to save the current frame as a BMP beside the executable.
 
 `SNES_PREVIEW_SCRIPT="frame:command;..."` drives the preview without a
 keyboard: a hex joypad mask held from that frame, `shot` to save the

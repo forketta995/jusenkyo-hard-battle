@@ -37,6 +37,16 @@ and press X to confirm. **YES** restarts the match. **NO** opens the final
 screen, from which X returns to the title. Press F5 to restart from the
 title or Escape to close the window.
 
+To open **Options** on USA revision 0, select the fourth entry from the title
+menu and press Enter. Use Up and Down to select a setting, Left and Right to
+change its value, and Enter to return to the title menu. The pad assignments
+use the SNES button names shown in the [keyboard mapping](../README.md#build-and-play).
+For Music and Voice, choose a number with Left and Right, then press a SNES
+face button (for example X on the keyboard, mapped to SNES A) to play it.
+To compare Stereo and Mono, change Sound Mode and play a music sample again.
+Choose Pad Control and press the key mapped to SNES Y (A on the keyboard)
+to restore the selected Type A or Type B preset.
+
 For Windows playtesting, keep `hard_battle_preview.exe` and `ramma_spc.dll`
 in the same folder. Each tester puts the absolute path of their own USA
 revision 0 ROM on one line in `hard_battle_rom_path.txt` beside the executable.
