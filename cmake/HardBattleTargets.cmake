@@ -67,6 +67,8 @@ endif()
 if(BUILD_TESTING AND hard_battle_edition STREQUAL "hard_battle_usa")
     add_executable(hard_battle_boot_test tests/hard_battle_boot.cpp)
     target_link_libraries(hard_battle_boot_test PRIVATE hard_battle)
+    add_executable(hard_battle_story_replay tests/hard_battle_story_replay.cpp)
+    target_link_libraries(hard_battle_story_replay PRIVATE hard_battle)
     add_test(NAME hard_battle_opening_scene
         COMMAND hard_battle_boot_test "${RAMMA_HARD_BATTLE_ROM}")
     foreach(timer RANGE 0 3)
