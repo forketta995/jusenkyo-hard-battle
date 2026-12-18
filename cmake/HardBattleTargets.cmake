@@ -69,10 +69,16 @@ if(BUILD_TESTING AND hard_battle_edition STREQUAL "hard_battle_usa")
     target_link_libraries(hard_battle_boot_test PRIVATE hard_battle)
     add_test(NAME hard_battle_opening_scene
         COMMAND hard_battle_boot_test "${RAMMA_HARD_BATTLE_ROM}")
+    foreach(timer RANGE 0 3)
+        add_test(NAME hard_battle_options_timer_${timer}
+            COMMAND hard_battle_boot_test "${RAMMA_HARD_BATTLE_ROM}" --options "${timer}")
+    endforeach()
     add_executable(hard_battle_audio_test tests/hard_battle_audio.cpp)
     target_link_libraries(hard_battle_audio_test PRIVATE hard_battle)
     add_test(NAME hard_battle_audio
         COMMAND hard_battle_audio_test "${RAMMA_HARD_BATTLE_ROM}")
+    add_test(NAME hard_battle_options_audio
+        COMMAND hard_battle_audio_test "${RAMMA_HARD_BATTLE_ROM}" --options)
     set(RAMMA_HARD_BATTLE_TITLE_GRAPHIC_ROM "" CACHE FILEPATH "Japan revision 0 ROM for the USA content test")
     if(RAMMA_HARD_BATTLE_TITLE_GRAPHIC_ROM)
         add_executable(hard_battle_content_test tests/hard_battle_content.cpp)
