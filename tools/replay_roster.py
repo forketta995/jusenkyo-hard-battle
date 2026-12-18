@@ -13,10 +13,12 @@ CHARACTERS = (
 )
 
 
-def replay(executable, rom, cursor, route_only):
+def replay(executable, rom, cursor, route_only, full_scenes):
     command = [str(executable), str(rom), str(cursor)]
     if route_only:
         command.append("--route-only")
+    if full_scenes:
+        command.append("--full-scenes")
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=120)
     except subprocess.TimeoutExpired as error:
@@ -46,6 +48,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--cursor", type=int, choices=range(len(CHARACTERS)), action="append")
     parser.add_argument("--route-only", action="store_true")
+    parser.add_argument("--full-scenes", action="store_true")
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be positive")
@@ -53,7 +56,7 @@ def main():
     rom = args.rom.absolute()
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
         results = list(executor.map(
-            lambda cursor: replay(executable, rom, cursor, args.route_only),
+            lambda cursor: replay(executable, rom, cursor, args.route_only, args.full_scenes),
             args.cursor if args.cursor is not None else range(len(CHARACTERS)),
         ))
     args.out.parent.mkdir(parents=True, exist_ok=True)

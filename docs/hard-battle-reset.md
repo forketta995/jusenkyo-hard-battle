@@ -121,6 +121,9 @@ The block move implementation follows the operand encoding in the
 [W65C816S datasheet](https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf).
 The video register behavior can be cross-checked in the
 [ares PPU implementation](https://github.com/ares-emulator/ares/blob/master/ares/sfc/ppu/io.cpp).
+The VRAM port increments its address counter during active display while
+ignoring memory writes, as documented in the
+[SNES PPU register reference](https://snes.nesdev.org/wiki/PPU_registers#VRAM_data).
 The port handshakes are described in
 [Booting the SPC700](https://snes.nesdev.org/wiki/Booting_the_SPC700).
 
@@ -136,7 +139,9 @@ python tools/replay_roster.py --exe build/hard_battle_story_replay.exe --rom $ha
 
 By default, four independent processes replay the ten selectable routes with
 movement and attack inputs before forcing a round result. Add `--route-only`
-to focus on the cartridge's story transitions, or repeat `--cursor` with
+to focus on the cartridge's story transitions, `--full-scenes` to allow
+dialogue and endings time to play before pressing Start, or repeat `--cursor` with
 portrait indices 0 through 9 to investigate individual routes. The JSON
 report records each match and the first execution stop for every character.
 The replay verifies the credits and the return to a visible title menu.
+The `roster` CTest label runs each character as a separate test.

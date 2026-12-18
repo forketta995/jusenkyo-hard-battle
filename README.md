@@ -9,11 +9,11 @@ computer from a local ROM, on Windows, macOS or Linux.
 This table tracks the source checkout. Each published build lists its coverage
 in its release notes.
 
-| Edition | 1P · Ranma's story | 2P Versus | Team Challenge | Options |
+| Edition | 1P | 2P Versus | Team Challenge | Options |
 | --- | --- | --- | --- | --- |
-| USA revision 0 | `██████████` **10/10 wins** · Final victory and return to title verified by replay | `░░░░` **0/4** · Menu cursor verified | `░░░░` **0/4** · Gameplay pending | `█████` **5/5 settings** · First controller playable |
-| Japan revision 0 | `▓░░░░░░░░░` **0/10 wins** · First match, pause, Continue, and rematch verified | `░░░░` **0/4** · Gameplay pending | `░░░░` **0/4** · Gameplay pending | `░░░░░` **0/5** · Pending |
-| Europe (PAL) | `░░░░░░░░░░` **0/10 wins** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░░` **0/5** · ROM profile pending |
+| USA revision 0 | `██████████` **10/10 routes** · 100 match wins and title return verified by replay | `░░░░` **0/4** · Menu cursor verified | `░░░░` **0/4** · Gameplay pending | `█████` **5/5 settings** · First controller playable |
+| Japan revision 0 | `▓░░░░░░░░░` **0/10 routes** · Ranma's first match, pause, Continue, and rematch verified | `░░░░` **0/4** · Gameplay pending | `░░░░` **0/4** · Gameplay pending | `░░░░░` **0/5** · Pending |
+| Europe (PAL) | `░░░░░░░░░░` **0/10 routes** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░░` **0/5** · ROM profile pending |
 
 `█` marks a verified win or milestone, `▓` a match with a verified start, and
 `░` coverage still pending. For 2P and Team Challenge, the milestones are mode
@@ -28,9 +28,10 @@ verified at the SNES input port, with host support planned for 2P.
 ### USA 1P roster
 
 The story replay verifies ten matches per playable character through the
-credits and back to the main menu. Each round includes movement and attack
-inputs before its result is forced. More extensive combat testing is tracked
-separately from story progression.
+credits and back to the main menu. Each round includes verified player movement,
+visible health bars and attack inputs before its result is forced. All ten
+routes also pass the extended scene replay. More extensive combat testing is
+tracked separately from story progression.
 
 | Character | Story wins | Credits and title |
 | --- | --- | --- |
