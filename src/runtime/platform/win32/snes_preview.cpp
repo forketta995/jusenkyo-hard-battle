@@ -57,6 +57,10 @@ uint16_t controller_button(WPARAM key) {
     case VK_RIGHT: return JOYPAD_RIGHT;
     case 'Z': return JOYPAD_B;
     case 'X': return JOYPAD_A;
+    case 'A': return JOYPAD_Y;
+    case 'S': return JOYPAD_X;
+    case 'Q': return JOYPAD_L;
+    case 'W': return JOYPAD_R;
     default: return 0;
     }
 }

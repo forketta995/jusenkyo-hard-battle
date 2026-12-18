@@ -599,12 +599,21 @@ void cpu_store_zero_indexed_x(Cpu65816 *cpu, uint16_t offset) {
     write_accumulator_width(cpu, address, 0, (address + 1) & 0xFFFFFF);
 }
 
-void cpu_test_and_set_absolute(Cpu65816 *cpu, uint16_t offset) {
+static void test_and_modify_absolute(Cpu65816 *cpu, uint16_t offset, bool set_bits) {
     const auto address = absolute_address(cpu, offset);
     const auto next_address = absolute_address(cpu, offset + 1);
     const auto value = read_accumulator_width(cpu, address, next_address);
-    set_flag(cpu, CPU_ZERO, (value & cpu->accumulator & accumulator_mask(cpu)) == 0);
-    write_accumulator_width(cpu, address, value | cpu->accumulator, next_address);
+    const auto bits = cpu->accumulator & accumulator_mask(cpu);
+    set_flag(cpu, CPU_ZERO, (value & bits) == 0);
+    write_accumulator_width(cpu, address, set_bits ? value | bits : value & ~bits, next_address);
+}
+
+void cpu_test_and_set_absolute(Cpu65816 *cpu, uint16_t offset) {
+    test_and_modify_absolute(cpu, offset, true);
+}
+
+void cpu_test_and_reset_absolute(Cpu65816 *cpu, uint16_t offset) {
+    test_and_modify_absolute(cpu, offset, false);
 }
 
 void cpu_store_accumulator_direct(Cpu65816 *cpu, uint8_t offset) {
