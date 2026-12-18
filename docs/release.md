@@ -1,14 +1,19 @@
-# Hard Battle alpha release
+# Hard Battle v0.2.0
 
-Proposed tag `v0.1.0-alpha.2` and title **Jusenkyo Hard Battle v0.1.0-alpha.2**.
-Mark it as a pre-release.
+Proposed tag `v0.2.0` and title **Jusenkyo Hard Battle v0.2.0**.
 
 ## Release notes
 
-- USA revision 0 covers all ten matches in Ranma's 1P route, including the
-  second Pantyhose fight, credits and return to the title. Automated replays
-  verify transitions by forcing round results.
-- Fixes fighter and projectile updates, health bars and round progression.
+- The USA Options menu is playable, with three difficulty levels, four
+  timer settings, Music and Voice previews, stereo/mono sound and custom
+  controller assignments with Type A and Type B preset restoration.
+- Keyboard controls now cover all six SNES action buttons. The SDL3 host
+  also maps the corresponding face and shoulder buttons on gamepads.
+- Automated replays verify the timer settings and a remapped jump in an
+  actual fight, audio playback on both sound modes and all sample selections.
+- The USA preview covers all ten matches in Ranma's 1P route through the
+  credits and return to the title. Support for a physical second controller
+  will accompany 2P gameplay.
 - Japan revision 0 remains experimental with coverage through the first
   match, pause, Continue and rematch. The USA preview can load the Japanese
   title graphic from a second local ROM.
@@ -21,7 +26,7 @@ Mark it as a pre-release.
 From the repository root, build a source ZIP and write its checksum.
 
 ```powershell
-$archive = 'dist/jusenkyo-hard-battle-builder-v0.1.0-alpha.2-windows.zip'
+$archive = 'dist/jusenkyo-hard-battle-builder-v0.2.0-windows.zip'
 python tools/package_builder.py --out $archive
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash.ToLowerInvariant()
