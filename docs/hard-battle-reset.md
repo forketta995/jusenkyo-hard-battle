@@ -145,3 +145,27 @@ portrait indices 0 through 9 to investigate individual routes. The JSON
 report records each match and the first execution stop for every character.
 The replay verifies the credits and the return to a visible title menu.
 The `roster` CTest label runs each character as a separate test.
+
+## Moveset probes
+
+The USA test build also includes `hard_battle_move_probe`. It boots the
+cartridge and enters a fresh first match for each case. The Python coordinator
+discovers the available input sequences and runs them in independent processes
+across the ten playable characters.
+
+```powershell
+python tools/probe_movesets.py --exe build/hard_battle_move_probe.exe --rom $hardBattleRom --out build/moveset-report.json
+```
+
+The cases vary distance, attack buttons, crouching, jumping, directional
+combinations, holding and repeating buttons. The report records the inputs,
+observed fighter states, frame numbers, and execution stops. Use
+`--retry-report build/moveset-report.json` with a separate output path to repeat
+only incomplete cases after a fix. Use `--cursor` and `--scenario` to select
+individual cases, or call the executable directly with the ROM, portrait index
+and scenario name. Run `hard_battle_move_probe.exe --list-scenarios` to see the
+available names.
+
+Coverage reflects the states actually reached by each input sequence. The
+reports also identify natural round endings and incomplete approach conditions
+for targeted follow-up.

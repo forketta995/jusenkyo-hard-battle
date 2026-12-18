@@ -69,6 +69,8 @@ if(BUILD_TESTING AND hard_battle_edition STREQUAL "hard_battle_usa")
     target_link_libraries(hard_battle_boot_test PRIVATE hard_battle)
     add_executable(hard_battle_story_replay tests/hard_battle_story_replay.cpp)
     target_link_libraries(hard_battle_story_replay PRIVATE hard_battle)
+    add_executable(hard_battle_move_probe tests/hard_battle_move_probe.cpp)
+    target_link_libraries(hard_battle_move_probe PRIVATE hard_battle)
     foreach(cursor RANGE 0 9)
         add_test(NAME hard_battle_story_${cursor}
             COMMAND hard_battle_story_replay "${RAMMA_HARD_BATTLE_ROM}" "${cursor}")

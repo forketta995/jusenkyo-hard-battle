@@ -13,31 +13,46 @@ CHARACTERS = (
 )
 
 
+def parse_events(output):
+    events = []
+    for line in output.splitlines():
+        fields = line.split()
+        if not fields or not all("=" in field for field in fields[1:]):
+            continue
+        events.append({"status": fields[0], **dict(field.split("=", 1) for field in fields[1:])})
+    return events
+
+
+def run_replay_process(command, timeout=120):
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        output = error.stdout or ""
+        if isinstance(output, bytes):
+            output = output.decode(errors="replace")
+        return {"status": "timeout", "events": parse_events(output)}
+    except OSError as error:
+        return {"status": "process-error", "events": [], "stderr": str(error)}
+    events = parse_events(result.stdout)
+    terminal_statuses = {"complete", "story-stop", "opening-stop", "runtime-stop", "setup-stop", "round-ended"}
+    status = events[-1]["status"] if events else "process-error"
+    if status not in terminal_statuses or (status == "complete") != (result.returncode == 0):
+        status = "process-error"
+    return {
+        "status": status,
+        "returncode": result.returncode,
+        "events": events,
+        "stderr": result.stderr,
+    }
+
+
 def replay(executable, rom, cursor, route_only, full_scenes):
     command = [str(executable), str(rom), str(cursor)]
     if route_only:
         command.append("--route-only")
     if full_scenes:
         command.append("--full-scenes")
-    try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=120)
-    except subprocess.TimeoutExpired as error:
-        output = (error.stdout or b"").decode(errors="replace")
-        return {"cursor": cursor, "status": "timeout", "log": output.splitlines()}
-    lines = result.stdout.splitlines()
-    events = []
-    for line in lines:
-        fields = line.split()
-        if not fields or not all("=" in field for field in fields[1:]):
-            continue
-        events.append({"status": fields[0], **dict(field.split("=", 1) for field in fields[1:])})
-    return {
-        "cursor": cursor,
-        "status": events[-1]["status"] if events else "process-error",
-        "returncode": result.returncode,
-        "events": events,
-        "stderr": result.stderr,
-    }
+    return {"cursor": cursor, **run_replay_process(command)}
 
 
 def main():
