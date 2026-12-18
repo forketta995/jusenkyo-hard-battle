@@ -25,6 +25,29 @@ The audio tests exercise the Music and Voice selectors and verify audio
 playback and stereo/mono output. The second controller's preset reset is
 verified at the SNES input port, with host support planned for 2P.
 
+### USA 1P roster
+
+The story replay verifies ten matches per playable character through the
+credits and back to the main menu. Each round includes movement and attack
+inputs before its result is forced. More extensive combat testing is tracked
+separately from story progression.
+
+| Character | Story wins | Credits and title |
+| --- | --- | --- |
+| Ranma | `██████████` 10/10 | Verified |
+| Ranma-chan | `██████████` 10/10 | Verified |
+| Akane | `██████████` 10/10 | Verified |
+| Shampoo | `██████████` 10/10 | Verified |
+| Mousse | `██████████` 10/10 | Verified |
+| Ukyo | `██████████` 10/10 | Verified |
+| Genma | `██████████` 10/10 | Verified |
+| Gosunkugi | `██████████` 10/10 | Verified |
+| King | `██████████` 10/10 | Verified |
+| Ryoga | `██████████` 10/10 | Verified |
+
+See the [roster replay instructions](docs/hard-battle-reset.md#roster-replay)
+to run and inspect the reports locally.
+
 The USA and Japan previews use the cartridge's original sound driver. The USA
 build can optionally load the Japanese title graphic from a second local ROM.
 
