@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 
 from replay_roster import CHARACTERS, run_replay_process
-from special_move_states import summarize_activations
+from special_move_states import command_state, summarize_activations
 
 
 def run_case(executable, rom, cursor, scenario, timeout):
@@ -103,12 +103,22 @@ def main():
     cursors = args.cursor if args.cursor is not None else range(len(CHARACTERS))
     cases = [(cursor, scenario) for cursor, scenario in catalog
              if cursor in cursors and scenario in selected]
+    if not cases:
+        parser.error("No scenarios match the selected portraits and commands.")
     results = []
     if args.retry_report:
         previous = json.loads(args.retry_report.read_text(encoding="utf-8"))
         selected_keys = set(cases)
         prior_cases = {(case["cursor"], case["scenario"]): case for case in previous["cases"]
                        if (case["cursor"], case["scenario"]) in selected_keys}
+        unobserved = {(group["character"], group["command"])
+                      for group in summarize_activations(prior_cases.values()) if not group["observed_in"]}
+        if args.specials and unobserved:
+            for key in list(prior_cases):
+                cursor, scenario = key
+                command, _ = command_state(cursor, scenario)
+                if (CHARACTERS[cursor], command) in unobserved:
+                    del prior_cases[key]
         cases = [key for key in cases if key not in prior_cases or
                  prior_cases[key]["status"] != "complete" or prior_cases[key].get("returncode") != 0]
         retry_keys = set(cases)
