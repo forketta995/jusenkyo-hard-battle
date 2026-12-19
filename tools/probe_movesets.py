@@ -11,10 +11,12 @@ from replay_roster import CHARACTERS, run_replay_process
 from special_move_states import command_state, summarize_activations
 
 
-def run_case(executable, rom, cursor, scenario, timeout):
+def run_case(executable, rom, cursor, scenario, timeout, versus_port):
     command = [str(executable), str(rom), str(cursor), scenario]
+    if versus_port is not None:
+        command.extend(["--versus-port", str(versus_port)])
     return {"cursor": cursor, "character": CHARACTERS[cursor], "scenario": scenario,
-            "command": command, **run_replay_process(command, timeout)}
+            "versus_port": versus_port, "command": command, **run_replay_process(command, timeout)}
 
 
 def summarize(results, total):
@@ -82,6 +84,8 @@ def main():
     parser.add_argument("--cursor", type=int, choices=range(len(CHARACTERS)), action="append")
     parser.add_argument("--scenario", action="append")
     parser.add_argument("--specials", action="store_true", help="Run the documented character-specific commands.")
+    parser.add_argument("--versus-port", type=int, choices=(0, 1),
+                        help="Exercise commands in a local Versus match on the selected SNES port.")
     parser.add_argument("--retry-report", type=Path, help="Repeat incomplete cases from an earlier JSON report.")
     args = parser.parse_args()
     if args.jobs < 1 or args.timeout < 1:
@@ -110,7 +114,8 @@ def main():
         previous = json.loads(args.retry_report.read_text(encoding="utf-8"))
         selected_keys = set(cases)
         prior_cases = {(case["cursor"], case["scenario"]): case for case in previous["cases"]
-                       if (case["cursor"], case["scenario"]) in selected_keys}
+                       if (case["cursor"], case["scenario"]) in selected_keys and
+                       case.get("versus_port") == args.versus_port}
         unobserved = {(group["character"], group["command"])
                       for group in summarize_activations(prior_cases.values()) if not group["observed_in"]}
         if args.specials and unobserved:
@@ -125,7 +130,7 @@ def main():
         results = [case for key, case in prior_cases.items() if key not in retry_keys]
     total = len(results) + len(cases)
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
-        pending = [executor.submit(run_case, executable, rom, cursor, scenario, args.timeout)
+        pending = [executor.submit(run_case, executable, rom, cursor, scenario, args.timeout, args.versus_port)
                    for cursor, scenario in cases]
         for future in as_completed(pending):
             results.append(future.result())

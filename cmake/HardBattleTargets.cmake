@@ -71,6 +71,16 @@ if(BUILD_TESTING AND hard_battle_edition STREQUAL "hard_battle_usa")
     target_link_libraries(hard_battle_story_replay PRIVATE hard_battle)
     add_executable(hard_battle_move_probe tests/hard_battle_move_probe.cpp)
     target_link_libraries(hard_battle_move_probe PRIVATE hard_battle)
+    add_executable(hard_battle_versus_replay tests/hard_battle_versus_replay.cpp)
+    target_link_libraries(hard_battle_versus_replay PRIVATE hard_battle)
+    add_test(NAME hard_battle_versus_split_and_rematch
+        COMMAND hard_battle_versus_replay "${RAMMA_HARD_BATTLE_ROM}" 0 2 0 --split --rematch)
+    add_test(NAME hard_battle_versus_natural_stage12
+        COMMAND hard_battle_versus_replay "${RAMMA_HARD_BATTLE_ROM}" 1 7 1 --natural --arena 7)
+    add_test(NAME hard_battle_versus_second_port_special
+        COMMAND hard_battle_move_probe "${RAMMA_HARD_BATTLE_ROM}" 6 special-close-both --versus-port 1)
+    set_tests_properties(hard_battle_versus_split_and_rematch hard_battle_versus_natural_stage12
+        hard_battle_versus_second_port_special PROPERTIES LABELS "versus" TIMEOUT 60)
     foreach(scenario IN ITEMS jump-down-power jump-down-both)
         add_test(NAME hard_battle_moveset_mousse_${scenario}
             COMMAND hard_battle_move_probe "${RAMMA_HARD_BATTLE_ROM}" 4 "${scenario}")
