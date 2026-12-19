@@ -293,6 +293,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (argc != 4) {
+        std::cerr << "Expected a ROM path, portrait index, and scenario name.\n";
         return 2;
     }
     Replay replay;
@@ -301,10 +302,12 @@ int main(int argc, char **argv) {
     const auto scenario = std::ranges::find(cases, argv[3], &Scenario::name);
     if (parsed.ec != std::errc{} || parsed.ptr != cursor.data() + cursor.size() ||
         replay.character >= std::size(character_ids) || scenario == cases.end()) {
+        std::cerr << "Invalid portrait index or scenario name.\n";
         return 2;
     }
     const auto rom = load_hard_battle_rom(argv[1]);
     if (rom.empty()) {
+        std::cerr << "Unable to read or verify the local ROM.\n";
         return 2;
     }
     Coverage coverage;

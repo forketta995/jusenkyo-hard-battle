@@ -86,20 +86,23 @@ def main():
         parser.error(f"Unknown scenarios: {', '.join(unknown)}")
     cursors = args.cursor if args.cursor is not None else range(len(CHARACTERS))
     cases = [(cursor, scenario) for cursor in cursors for scenario in selected]
+    results = []
     if args.retry_report:
         previous = json.loads(args.retry_report.read_text(encoding="utf-8"))
-        incomplete = {(case["cursor"], case["scenario"]) for case in previous["cases"]
-                      if case["status"] != "complete" or case.get("returncode") != 0}
-        cases = [case for case in cases if case in incomplete]
-    results = []
+        prior_cases = {(case["cursor"], case["scenario"]): case for case in previous["cases"]}
+        cases = [key for key in cases if key not in prior_cases or
+                 prior_cases[key]["status"] != "complete" or prior_cases[key].get("returncode") != 0]
+        retry_keys = set(cases)
+        results = [case for key, case in prior_cases.items() if key not in retry_keys]
+    total = len(results) + len(cases)
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
         pending = [executor.submit(run_case, executable, rom, cursor, scenario, args.timeout)
                    for cursor, scenario in cases]
         for future in as_completed(pending):
             results.append(future.result())
             if len(results) % 25 == 0:
-                save_report(args.out, results, len(cases))
-    summary = save_report(args.out, results, len(cases))
+                save_report(args.out, results, total)
+    summary = save_report(args.out, results, total)
     print(f"Finished {summary['finished']}/{summary['total']} cases: {summary['counts']}")
     for character, coverage in summary["characters"].items():
         print(f"{character}: {coverage['counts']}; {len(coverage['player_states'])} player states")

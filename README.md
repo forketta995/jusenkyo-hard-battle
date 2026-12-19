@@ -46,8 +46,11 @@ tracked separately from story progression.
 | King | `██████████` 10/10 | Verified |
 | Ryoga | `██████████` 10/10 | Verified |
 
-See the [roster replay instructions](docs/hard-battle-reset.md#roster-replay)
-to run and inspect the reports locally.
+The first-match moveset probe exercises 63 input scenarios per character,
+including attacks at different distances, airborne attacks, directional
+combinations and repeated inputs. All 630 cases pass on the current USA
+profile. The report records reached fighter states for further coverage work.
+See the [replay and moveset probe instructions](docs/hard-battle-reset.md#roster-replay).
 
 The USA and Japan previews use the cartridge's original sound driver. The USA
 build can optionally load the Japanese title graphic from a second local ROM.

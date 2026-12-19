@@ -71,6 +71,16 @@ if(BUILD_TESTING AND hard_battle_edition STREQUAL "hard_battle_usa")
     target_link_libraries(hard_battle_story_replay PRIVATE hard_battle)
     add_executable(hard_battle_move_probe tests/hard_battle_move_probe.cpp)
     target_link_libraries(hard_battle_move_probe PRIVATE hard_battle)
+    foreach(scenario IN ITEMS jump-down-power jump-down-both)
+        add_test(NAME hard_battle_moveset_mousse_${scenario}
+            COMMAND hard_battle_move_probe "${RAMMA_HARD_BATTLE_ROM}" 4 "${scenario}")
+        set_tests_properties(hard_battle_moveset_mousse_${scenario} PROPERTIES LABELS "moveset" TIMEOUT 30)
+    endforeach()
+    foreach(scenario IN ITEMS near-both forward-both retreat-both)
+        add_test(NAME hard_battle_moveset_genma_${scenario}
+            COMMAND hard_battle_move_probe "${RAMMA_HARD_BATTLE_ROM}" 6 "${scenario}")
+        set_tests_properties(hard_battle_moveset_genma_${scenario} PROPERTIES LABELS "moveset" TIMEOUT 30)
+    endforeach()
     foreach(cursor RANGE 0 9)
         add_test(NAME hard_battle_story_${cursor}
             COMMAND hard_battle_story_replay "${RAMMA_HARD_BATTLE_ROM}" "${cursor}")

@@ -161,7 +161,8 @@ The cases vary distance, attack buttons, crouching, jumping, directional
 combinations, holding and repeating buttons. The report records the inputs,
 observed fighter states, frame numbers, and execution stops. Use
 `--retry-report build/moveset-report.json` with a separate output path to repeat
-only incomplete cases after a fix. Use `--cursor` and `--scenario` to select
+only incomplete cases after a fix and retain the other results in the new
+report. Use `--cursor` and `--scenario` to select
 individual cases, or call the executable directly with the ROM, portrait index
 and scenario name. Run `hard_battle_move_probe.exe --list-scenarios` to see the
 available names.
@@ -169,3 +170,5 @@ available names.
 Coverage reflects the states actually reached by each input sequence. The
 reports also identify natural round endings and incomplete approach conditions
 for targeted follow-up.
+The `moveset` CTest label runs the five cases that previously stopped in
+Genma's movement or Mousse's aerial attack routines.
