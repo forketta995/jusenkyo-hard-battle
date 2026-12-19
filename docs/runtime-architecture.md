@@ -20,6 +20,12 @@ The TOML `symbol_prefix` controls the exported boot and resume function names
 and ROM metadata. Each game can choose its own prefix and link its generated
 object into a separate target alongside the shared runtime.
 
+The lifter can share the analysis of a normally returning subroutine across
+its callers through `summarized_subroutines` in the ROM profile. Each distinct
+incoming CPU state is analyzed once and its possible return states are
+propagated to every continuation. The USA profile uses this for the shared
+audio command routine, reducing repeated analysis across story routes.
+
 Hard Battle builds one edition per build directory. The builder and CMake
 use `tools/hard_battle_editions.py` to identify the profile by SHA-256. The
 same executable and runtime targets are available for each profile. Control

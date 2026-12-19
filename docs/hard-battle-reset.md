@@ -121,5 +121,99 @@ The block move implementation follows the operand encoding in the
 [W65C816S datasheet](https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf).
 The video register behavior can be cross-checked in the
 [ares PPU implementation](https://github.com/ares-emulator/ares/blob/master/ares/sfc/ppu/io.cpp).
+The VRAM port increments its address counter during active display while
+ignoring memory writes, as documented in the
+[SNES PPU register reference](https://snes.nesdev.org/wiki/PPU_registers#VRAM_data).
 The port handshakes are described in
 [Booting the SPC700](https://snes.nesdev.org/wiki/Booting_the_SPC700).
+
+## Roster replay
+
+The USA test build includes `hard_battle_story_replay`. Run the full roster
+from the repository root with the Python coordinator. Use the same build
+directory and verified ROM selected for CMake.
+
+```powershell
+python tools/replay_roster.py --exe build/hard_battle_story_replay.exe --rom $hardBattleRom --out build/roster.json
+```
+
+By default, four independent processes replay the ten selectable routes with
+movement and attack inputs before forcing a round result. Add `--route-only`
+to focus on the cartridge's story transitions, `--full-scenes` to allow
+dialogue and endings time to play before pressing Start, or repeat `--cursor` with
+portrait indices 0 through 9 to investigate individual routes. The JSON
+report records each match and the first execution stop for every character.
+The replay verifies the credits and the return to a visible title menu.
+The `roster` CTest label runs each character as a separate test.
+
+## Moveset probes
+
+The USA test build also includes `hard_battle_move_probe`. It boots the
+cartridge and enters a fresh first match for each case. The Python coordinator
+discovers the available input sequences and runs them in independent processes
+across the ten playable characters.
+
+```powershell
+python tools/probe_movesets.py --exe build/hard_battle_move_probe.exe --rom $hardBattleRom --out build/moveset-report.json
+```
+
+The cases vary distance, attack buttons, crouching, jumping, directional
+combinations, holding and repeating buttons. The report records the inputs,
+observed fighter states, frame numbers, and execution stops. Use
+`--retry-report build/moveset-report.json` with a separate output path to repeat
+only incomplete cases after a fix and retain the other results in the new
+report. Use `--cursor` and `--scenario` to select
+individual cases, or call the executable directly with the ROM, portrait index
+and scenario name. Run `hard_battle_move_probe.exe --list-scenarios` to see the
+available names.
+
+Coverage reflects the states actually reached by each input sequence. The
+reports also identify natural round endings and incomplete approach conditions
+for targeted follow-up.
+The `moveset` CTest label runs the cases that previously stopped in
+Genma's movement, Mousse's aerial attacks, or the charged attacks of Mousse
+and Ukyo.
+
+### Special commands
+
+The USA revision 0 catalog follows the default SNES controls documented in the
+[original manual](https://www.notice-facile.com/en/manual/3159576/rumic%2Bsoft%2Branma-1-2-hard-battle)
+and cross-checked against the [Ryouga guide](https://gamefaqs.gamespot.com/snes/588600-ranma-1-2-hard-battle/faqs/9144).
+It includes charged button releases (60, 90, 120 and 180 frames, plus a
+guarded variant), simultaneous attacks, rapid taps, distant directional
+attacks, diagonal aerial attacks and double jumps. Each character has its
+own supported command list.
+
+The inputs below use the original Type A SNES layout. Forward and back are
+relative to the other fighter. Release commands start by holding B.
+
+| Fighter | Release with direction | Other inputs |
+| --- | --- | --- |
+| Ranma | Down, forward or back | Y+B, rapid Y or B, diagonal jump then down+B, diagonal double jump |
+| Ranma-chan | Down, forward or back | Y+B, rapid Y or B, diagonal jump then down+B, diagonal double jump |
+| Akane | Forward or back | Y+B, distant forward+B |
+| Shampoo | Forward or back | Y+B, diagonal jump then down+B, diagonal double jump |
+| Mousse | Forward or back | Distant forward+B, rapid Y or B, jump then down+B |
+| Ukyo | Down, forward or back | Distant forward+B |
+| Genma | Forward or back | Close Y+B, rapid Y or B |
+| Gosunkugi | Forward or back | Y+B |
+| King | Forward or back | Backward jump then down+B |
+| Ryoga | A down, forward or back release is tested | Y+B, distant forward+B, diagonal jump then down+B |
+
+Across the tested variants, the probe uses X to jump, Y and B for attacks,
+and L for the guarded charge.
+
+```powershell
+python tools/probe_movesets.py --exe build/hard_battle_move_probe.exe --rom $hardBattleRom --out build/special-moves.json --specials
+```
+
+The 175 scenarios cover 61 character-and-command combinations across the ten
+selectable fighters. The report checks for a recorded USA fighter state
+associated with each command in at least one timing variant. An interrupted
+attempt can complete without reaching that state; an execution stop or a
+command with no observed state makes the full probe fail. These observations
+track input and state coverage; damage, animation and timing equivalence
+require separate validation. The `specials` CTest label runs the two charged
+attack regressions. Use `--list-special-scenarios` on the executable to list
+the portrait-specific cases. With `--retry-report`, an unobserved command
+group repeats all of its selected timing variants.

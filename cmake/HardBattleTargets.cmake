@@ -67,6 +67,31 @@ endif()
 if(BUILD_TESTING AND hard_battle_edition STREQUAL "hard_battle_usa")
     add_executable(hard_battle_boot_test tests/hard_battle_boot.cpp)
     target_link_libraries(hard_battle_boot_test PRIVATE hard_battle)
+    add_executable(hard_battle_story_replay tests/hard_battle_story_replay.cpp)
+    target_link_libraries(hard_battle_story_replay PRIVATE hard_battle)
+    add_executable(hard_battle_move_probe tests/hard_battle_move_probe.cpp)
+    target_link_libraries(hard_battle_move_probe PRIVATE hard_battle)
+    foreach(scenario IN ITEMS jump-down-power jump-down-both)
+        add_test(NAME hard_battle_moveset_mousse_${scenario}
+            COMMAND hard_battle_move_probe "${RAMMA_HARD_BATTLE_ROM}" 4 "${scenario}")
+        set_tests_properties(hard_battle_moveset_mousse_${scenario} PROPERTIES LABELS "moveset" TIMEOUT 30)
+    endforeach()
+    foreach(scenario IN ITEMS near-both forward-both retreat-both)
+        add_test(NAME hard_battle_moveset_genma_${scenario}
+            COMMAND hard_battle_move_probe "${RAMMA_HARD_BATTLE_ROM}" 6 "${scenario}")
+        set_tests_properties(hard_battle_moveset_genma_${scenario} PROPERTIES LABELS "moveset" TIMEOUT 30)
+    endforeach()
+    add_test(NAME hard_battle_special_mousse_charge
+        COMMAND hard_battle_move_probe "${RAMMA_HARD_BATTLE_ROM}" 4 special-release-forward-120)
+    add_test(NAME hard_battle_special_ukyo_charge
+        COMMAND hard_battle_move_probe "${RAMMA_HARD_BATTLE_ROM}" 5 special-release-down-90)
+    set_tests_properties(hard_battle_special_mousse_charge hard_battle_special_ukyo_charge
+        PROPERTIES LABELS "moveset;specials" TIMEOUT 30)
+    foreach(cursor RANGE 0 9)
+        add_test(NAME hard_battle_story_${cursor}
+            COMMAND hard_battle_story_replay "${RAMMA_HARD_BATTLE_ROM}" "${cursor}")
+        set_tests_properties(hard_battle_story_${cursor} PROPERTIES LABELS "roster" TIMEOUT 120)
+    endforeach()
     add_test(NAME hard_battle_opening_scene
         COMMAND hard_battle_boot_test "${RAMMA_HARD_BATTLE_ROM}")
     foreach(timer RANGE 0 3)

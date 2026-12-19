@@ -80,11 +80,9 @@ void snes_ppu_begin_vblank(SnesPpu &ppu) {
 }
 
 bool snes_ppu_write(SnesPpu &ppu, uint16_t address, uint8_t value) {
-    // Access during active display needs scanline timing, which the boot runtime does not model.
+    // OAM and CGRAM accesses during active display require additional timing.
     switch (address) {
     case 0x2104:
-    case 0x2118:
-    case 0x2119:
     case 0x2122:
         if (!video_memory_accessible(ppu) && !(address == 0x2122 && ppu.hdma_writing)) {
             return false;
@@ -138,7 +136,11 @@ bool snes_ppu_write(SnesPpu &ppu, uint16_t address, uint8_t value) {
     case 0x2118:
     case 0x2119: {
         const bool high = address == 0x2119;
-        ppu.vram[mapped_vram_byte(ppu) + high] = value;
+        // The VRAM port remains mapped during display, but only its address
+        // counter advances. The memory write is ignored outside blanking.
+        if (video_memory_accessible(ppu)) {
+            ppu.vram[mapped_vram_byte(ppu) + high] = value;
+        }
         advance_vram(ppu, high);
         break;
     }

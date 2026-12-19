@@ -408,21 +408,47 @@ def decode_block(rom, entry, state, returns, stops, conditional_stops, indexed_j
 
 def translate(rom, stops, conditional_stops, indexed_jumps, stack_dispatches,
               interrupt_entries, interrupt_returns, preview_overrides, symbol_prefix,
-              state_limit=DEFAULT_ANALYSIS_STATE_LIMIT):
+              state_limit=DEFAULT_ANALYSIS_STATE_LIMIT, summarized_subroutines=()):
     entry = reset_address(rom)
     pending = deque([(entry, (True, None, 0x34, ()), ())])
     for interrupt in interrupt_entries:
         pending.append((interrupt["address"], (False, None, 0x04, ()), ()))
     visited = set()
     blocks = {}
+    summary_keys = {}
+    summary_waiters = {}
+    summary_results = {}
     while pending:
         item = pending.popleft()
+        address, state, returns = item
+        # Negative addresses are analysis-only return markers. Regular guest
+        # calls to a summarized routine share its analysis for each CPU state.
+        if address < 0:
+            results = summary_results[address]
+            if state not in results:
+                results.add(state)
+                pending.extend((continuation, state, stack)
+                               for continuation, stack in summary_waiters[address])
+            continue
+        if address in summarized_subroutines and returns and returns[-1] >= 0:
+            key = (address, state)
+            if key not in summary_keys:
+                token = -len(summary_keys) - 1
+                summary_keys[key] = token
+                summary_waiters[token] = set()
+                summary_results[token] = set()
+                pending.append((address, state, (token,)))
+            token = summary_keys[key]
+            waiter = (returns[-1], returns[:-1])
+            if waiter not in summary_waiters[token]:
+                summary_waiters[token].add(waiter)
+                pending.extend((waiter[0], result, waiter[1]) for result in summary_results[token])
+            continue
         if item in visited:
             continue
         if len(visited) >= state_limit:
             raise ValueError(f"Boot analysis exceeded the state limit near {item[0]:06X} with {len(item[2])} pending returns.")
         visited.add(item)
-        address, state, returns = item
         try:
             lines, successors = decode_block(
                 rom, address, state, returns, stops, conditional_stops, indexed_jumps,
@@ -543,9 +569,14 @@ def main():
                     0 <= override["wram_value"] <= 0xFF and 0 <= override["value"] <= 0xFFFF):
                 raise ValueError("Preview accumulator override has an invalid WRAM test or accumulator value.")
             preview_overrides[override["address"]] = override
+        summarized_subroutines = set(config.get("summarized_subroutines", []))
+        if any(not isinstance(address, int) or not 0 <= address <= 0xFFFFFF
+               for address in summarized_subroutines):
+            raise ValueError("Summarized subroutine addresses must be 24-bit integers.")
         source = translate(
             rom, set(config["boot_checkpoints"]), conditional_stops, jumps, dispatches,
             config.get("interrupt_entries", []), interrupt_returns, preview_overrides, symbol_prefix, state_limit,
+            summarized_subroutines,
         )
         write_generated(output, source)
     except (OSError, ValueError, KeyError) as error:

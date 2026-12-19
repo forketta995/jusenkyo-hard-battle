@@ -1,19 +1,20 @@
-# Hard Battle v0.2.0
+# Hard Battle v0.3.0
 
-Proposed tag `v0.2.0` and title **Jusenkyo Hard Battle v0.2.0**.
+Proposed tag `v0.3.0` and title **Jusenkyo Hard Battle v0.3.0 — Full USA 1P Roster**.
 
 ## Release notes
 
-- The USA Options menu is playable, with three difficulty levels, four
-  timer settings, Music and Voice previews, stereo/mono sound and custom
-  controller assignments with Type A and Type B preset restoration.
-- Keyboard controls now cover all six SNES action buttons. The SDL3 host
-  also maps the corresponding face and shoulder buttons on gamepads.
-- Automated replays verify the timer settings and a remapped jump in an
-  actual fight, audio playback on both sound modes and all sample selections.
-- The USA preview covers all ten matches in Ranma's 1P route through the
-  credits and return to the title. Support for a physical second controller
-  will accompany 2P gameplay.
+- All ten selectable characters in the USA edition now have a complete 1P
+  route through ten matches, the ending, credits and return to the title.
+- Automated story replays cover 100 match wins using forced round results.
+  Combat probes exercise 630 general inputs and 175 special-command scenarios,
+  with observed fighter states for 61 character-and-command combinations.
+- Fixes cover missing combat, movement, projectile and story dispatch paths,
+  including charged attacks by Mousse and Ukyo.
+- The playable Options menu and existing audio and controller features from
+  v0.2.0 remain available.
+- Further natural combat testing, 2P Versus and Team Challenge gameplay
+  remain in development.
 - Japan revision 0 remains experimental with coverage through the first
   match, pause, Continue and rematch. The USA preview can load the Japanese
   title graphic from a second local ROM.
@@ -26,7 +27,7 @@ Proposed tag `v0.2.0` and title **Jusenkyo Hard Battle v0.2.0**.
 From the repository root, build a source ZIP and write its checksum.
 
 ```powershell
-$archive = 'dist/jusenkyo-hard-battle-builder-v0.2.0-windows.zip'
+$archive = 'dist/jusenkyo-hard-battle-builder-v0.3.0-windows.zip'
 python tools/package_builder.py --out $archive
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash.ToLowerInvariant()

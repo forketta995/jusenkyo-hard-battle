@@ -9,11 +9,11 @@ computer from a local ROM, on Windows, macOS or Linux.
 This table tracks the source checkout. Each published build lists its coverage
 in its release notes.
 
-| Edition | 1P · Ranma's story | 2P Versus | Team Challenge | Options |
+| Edition | 1P | 2P Versus | Team Challenge | Options |
 | --- | --- | --- | --- | --- |
-| USA revision 0 | `██████████` **10/10 wins** · Final victory and return to title verified by replay | `░░░░` **0/4** · Menu cursor verified | `░░░░` **0/4** · Gameplay pending | `█████` **5/5 settings** · First controller playable |
-| Japan revision 0 | `▓░░░░░░░░░` **0/10 wins** · First match, pause, Continue, and rematch verified | `░░░░` **0/4** · Gameplay pending | `░░░░` **0/4** · Gameplay pending | `░░░░░` **0/5** · Pending |
-| Europe (PAL) | `░░░░░░░░░░` **0/10 wins** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░░` **0/5** · ROM profile pending |
+| USA revision 0 | `██████████` **10/10 routes** · 100 match wins and title return verified by replay | `░░░░` **0/4** · Menu cursor verified | `░░░░` **0/4** · Gameplay pending | `█████` **5/5 settings** · First controller playable |
+| Japan revision 0 | `▓░░░░░░░░░` **0/10 routes** · Ranma's first match, pause, Continue, and rematch verified | `░░░░` **0/4** · Gameplay pending | `░░░░` **0/4** · Gameplay pending | `░░░░░` **0/5** · Pending |
+| Europe (PAL) | `░░░░░░░░░░` **0/10 routes** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░░` **0/5** · ROM profile pending |
 
 `█` marks a verified win or milestone, `▓` a match with a verified start, and
 `░` coverage still pending. For 2P and Team Challenge, the milestones are mode
@@ -24,6 +24,37 @@ A/B controller presets and a custom jump assignment in the first fight.
 The audio tests exercise the Music and Voice selectors and verify audio
 playback and stereo/mono output. The second controller's preset reset is
 verified at the SNES input port, with host support planned for 2P.
+
+### USA 1P roster
+
+The story replay verifies ten matches per playable character through the
+credits and back to the main menu. Each round includes verified player movement,
+visible health bars and attack inputs before its result is forced. All ten
+routes also pass the extended scene replay. More extensive combat testing is
+tracked separately from story progression.
+
+| Character | Story wins | Credits and title |
+| --- | --- | --- |
+| Ranma | `██████████` 10/10 | Verified |
+| Ranma-chan | `██████████` 10/10 | Verified |
+| Akane | `██████████` 10/10 | Verified |
+| Shampoo | `██████████` 10/10 | Verified |
+| Mousse | `██████████` 10/10 | Verified |
+| Ukyo | `██████████` 10/10 | Verified |
+| Genma | `██████████` 10/10 | Verified |
+| Gosunkugi | `██████████` 10/10 | Verified |
+| King | `██████████` 10/10 | Verified |
+| Ryoga | `██████████` 10/10 | Verified |
+
+The first-match moveset probe exercises 63 input scenarios per character,
+including attacks at different distances, airborne attacks, directional
+combinations and repeated inputs. All 630 cases pass on the current USA
+profile. The report records reached fighter states for further coverage work.
+The special-command suite adds 175 input scenarios covering 61 documented
+character-and-command combinations. All complete and reach their associated
+fighter states across the timing variants. Combat damage, animation timing
+and every possible match-up still require further validation.
+See the [replay and moveset probe instructions](docs/hard-battle-reset.md#moveset-probes).
 
 The USA and Japan previews use the cartridge's original sound driver. The USA
 build can optionally load the Japanese title graphic from a second local ROM.
