@@ -74,6 +74,19 @@ arrow keys for the D-pad. The keyboard maps Z, X, A, S, Q and W to the SNES
 buttons B, A, Y, X, L and R, respectively. Escape closes the preview.
 F5 returns to the startup sequence.
 
+The local preview supports two independent SNES input ports. Windows accepts
+XInput-compatible gamepads and the SDL3 host accepts SDL gamepads. Connected
+devices occupy the first available port and keep their assignment until
+removed. The two players can also share a keyboard:
+
+| SNES input | Player 1 | Player 2 |
+| --- | --- | --- |
+| Directions | Arrow keys | I, J, K, L |
+| B, A, Y, X | Z, X, A, S | N, M, H, U |
+| L, R | Q, W | Y, O |
+| Start | Enter | P |
+| Select | Tab | B |
+
 ### macOS and Linux (SDL3)
 
 Use Python 3.11 or later, CMake 3.20 or later, Ninja, a C++20 compiler and
@@ -86,11 +99,13 @@ python3 tools/build_hard_battle.py --rom ~/Games/'Ranma 1-2 - Hard Battle (USA).
 ```
 
 The keyboard layout matches Windows. For gamepads, South, East, West and North
-map to B, A, Y and X. The shoulder buttons map to L and R. Use Back to
-restart and F12 to save the current frame as a BMP beside the executable.
+map to B, A, Y and X. The shoulder buttons map to L and R. Back maps to
+Select, and F5 restarts the preview. Use F12 to save the current frame as a
+BMP beside the executable.
 
 `SNES_PREVIEW_SCRIPT="frame:command;..."` drives the preview without a
-keyboard: a hex joypad mask held from that frame, `shot` to save the
+keyboard: a hex joypad mask held from that frame (optionally followed
+by a comma and second-port mask), `shot` to save the
 presented window, or `quit`.
 
 - [Local builder and requirements](docs/local-builder.md)

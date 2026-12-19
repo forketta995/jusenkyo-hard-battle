@@ -24,6 +24,7 @@ enum {
 enum {
     JOYPAD_B = 0x8000,
     JOYPAD_Y = 0x4000,
+    JOYPAD_SELECT = 0x2000,
     JOYPAD_START = 0x1000,
     JOYPAD_UP = 0x0800,
     JOYPAD_DOWN = 0x0400,
