@@ -11,7 +11,7 @@ in its release notes.
 
 | Edition | 1P | 2P Versus | Team Challenge | Options |
 | --- | --- | --- | --- | --- |
-| USA revision 0 | `██████████` **10/10 routes** · 100 match wins and title return verified by replay | `░░░░` **0/4** · Menu cursor verified | `░░░░` **0/4** · Gameplay pending | `█████` **5/5 settings** · First controller playable |
+| USA revision 0 | `██████████` **10/10 routes** · 100 match wins and title return verified by replay | `████` **4/4** · 100 matchups, 13 arenas | `░░░░` **0/4** · Gameplay pending | `█████` **5/5 settings** · Both controller ports available |
 | Japan revision 0 | `▓░░░░░░░░░` **0/10 routes** · Ranma's first match, pause, Continue, and rematch verified | `░░░░` **0/4** · Gameplay pending | `░░░░` **0/4** · Gameplay pending | `░░░░░` **0/5** · Pending |
 | Europe (PAL) | `░░░░░░░░░░` **0/10 routes** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░░` **0/5** · ROM profile pending |
 
@@ -22,8 +22,8 @@ entry, character or team selection, a playable match, and match results.
 On USA revision 0, replays verify all difficulty and timer settings, the
 A/B controller presets and a custom jump assignment in the first fight.
 The audio tests exercise the Music and Voice selectors and verify audio
-playback and stereo/mono output. The second controller's preset reset is
-verified at the SNES input port, with host support planned for 2P.
+playback and stereo/mono output. Both controller preset resets are verified
+at the SNES input ports.
 
 ### USA 1P roster
 
@@ -50,11 +50,22 @@ The first-match moveset probe exercises 63 input scenarios per character,
 including attacks at different distances, airborne attacks, directional
 combinations and repeated inputs. All 630 cases pass on the current USA
 profile. The report records reached fighter states for further coverage work.
-The special-command suite adds 175 input scenarios covering 61 documented
+The special-command suite adds 183 input scenarios covering 61 documented
 character-and-command combinations. All complete and reach their associated
-fighter states across the timing variants. Combat damage, animation timing
-and every possible match-up still require further validation.
+fighter states across the timing variants. Detailed damage, animation timing
+and interactions beyond the tested sequences still require validation.
 See the [replay and moveset probe instructions](docs/hard-battle-reset.md#moveset-probes).
+
+### USA 2P Versus
+
+The local mode supports independent character selection, arena selection,
+movement, attacks, pause/resume from either controller, best-of-three round
+results and a return to character selection. The replay verifies 200 ordered
+matches with both possible winners across all 100 character pairs and 13
+arenas. A separate input-driven run completes the same 200 matches and 400
+rounds using normal attacks. The special-command suite
+covers 183 scenarios and all 61 command combinations on each of the two ports.
+See the [Versus testing instructions](docs/hard-battle-reset.md#versus-replays).
 
 The USA and Japan previews use the cartridge's original sound driver. The USA
 build can optionally load the Japanese title graphic from a second local ROM.
