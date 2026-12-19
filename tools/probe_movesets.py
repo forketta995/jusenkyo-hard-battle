@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 
 from replay_roster import CHARACTERS, run_replay_process
+from special_move_states import summarize_activations
 
 
 def run_case(executable, rom, cursor, scenario, timeout):
@@ -39,7 +40,7 @@ def summarize(results, total):
                 "frame": last.get("frame"), "input": last.get("input"),
                 "player_state": last.get("player_state"), "opponent_state": last.get("opponent_state"),
             })
-    return {
+    summary = {
         "total": total,
         "finished": len(results),
         "counts": dict(Counter(case["status"] for case in results)),
@@ -51,6 +52,14 @@ def summarize(results, total):
         "failures": [{"status": kind, "pc": pc, "last": block, "cases": cases}
                      for (kind, pc, block), cases in sorted(failures.items())],
     }
+    activations = summarize_activations(results)
+    if activations:
+        summary["special_commands"] = {
+            "observed": sum(bool(group["observed_in"]) for group in activations),
+            "total": len(activations),
+            "details": activations,
+        }
+    return summary
 
 
 def save_report(destination, results, total):
@@ -72,24 +81,34 @@ def main():
     parser.add_argument("--timeout", type=int, default=30)
     parser.add_argument("--cursor", type=int, choices=range(len(CHARACTERS)), action="append")
     parser.add_argument("--scenario", action="append")
+    parser.add_argument("--specials", action="store_true", help="Run the documented character-specific commands.")
     parser.add_argument("--retry-report", type=Path, help="Repeat incomplete cases from an earlier JSON report.")
     args = parser.parse_args()
     if args.jobs < 1 or args.timeout < 1:
         parser.error("--jobs and --timeout must be positive")
     executable = args.exe.absolute()
     rom = args.rom.absolute()
-    available = subprocess.run([str(executable), "--list-scenarios"], check=True,
-                               capture_output=True, text=True).stdout.splitlines()
+    listing = "--list-special-scenarios" if args.specials else "--list-scenarios"
+    lines = subprocess.run([str(executable), listing], check=True,
+                           capture_output=True, text=True).stdout.splitlines()
+    if args.specials:
+        catalog = [(int(cursor), name) for cursor, name in (line.split() for line in lines)]
+    else:
+        catalog = [(cursor, name) for cursor in range(len(CHARACTERS)) for name in lines]
+    available = sorted({scenario for _, scenario in catalog})
     selected = args.scenario or available
     unknown = sorted(set(selected) - set(available))
     if unknown:
         parser.error(f"Unknown scenarios: {', '.join(unknown)}")
     cursors = args.cursor if args.cursor is not None else range(len(CHARACTERS))
-    cases = [(cursor, scenario) for cursor in cursors for scenario in selected]
+    cases = [(cursor, scenario) for cursor, scenario in catalog
+             if cursor in cursors and scenario in selected]
     results = []
     if args.retry_report:
         previous = json.loads(args.retry_report.read_text(encoding="utf-8"))
-        prior_cases = {(case["cursor"], case["scenario"]): case for case in previous["cases"]}
+        selected_keys = set(cases)
+        prior_cases = {(case["cursor"], case["scenario"]): case for case in previous["cases"]
+                       if (case["cursor"], case["scenario"]) in selected_keys}
         cases = [key for key in cases if key not in prior_cases or
                  prior_cases[key]["status"] != "complete" or prior_cases[key].get("returncode") != 0]
         retry_keys = set(cases)
@@ -108,7 +127,14 @@ def main():
         print(f"{character}: {coverage['counts']}; {len(coverage['player_states'])} player states")
     for failure in summary["failures"]:
         print(f"{failure['status']} {failure['pc']} after {failure['last']}: {len(failure['cases'])} cases")
-    return int(any(case["status"] != "complete" or case.get("returncode") != 0 for case in results))
+    activations = summary.get("special_commands")
+    if activations:
+        print(f"Command states observed: {activations['observed']}/{activations['total']}")
+        for group in activations["details"]:
+            if not group["observed_in"]:
+                print(f"Unobserved: {group['character']} {group['command']} ({group['expected_state']})")
+    return int(any(case["status"] != "complete" or case.get("returncode") != 0 for case in results)
+               or bool(activations and activations["observed"] != activations["total"]))
 
 
 if __name__ == "__main__":

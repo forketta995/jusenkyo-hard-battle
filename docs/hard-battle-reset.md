@@ -170,5 +170,30 @@ available names.
 Coverage reflects the states actually reached by each input sequence. The
 reports also identify natural round endings and incomplete approach conditions
 for targeted follow-up.
-The `moveset` CTest label runs the five cases that previously stopped in
-Genma's movement or Mousse's aerial attack routines.
+The `moveset` CTest label runs the cases that previously stopped in
+Genma's movement, Mousse's aerial attacks, or the charged attacks of Mousse
+and Ukyo.
+
+### Special commands
+
+The USA revision 0 catalog follows the default SNES controls documented in the
+[original manual](https://www.notice-facile.com/en/manual/3159576/rumic%2Bsoft%2Branma-1-2-hard-battle)
+and cross-checked against the [Ryouga guide](https://gamefaqs.gamespot.com/snes/588600-ranma-1-2-hard-battle/faqs/9144).
+It includes charged button releases (60, 90, 120 and 180 frames, plus a
+guarded variant), simultaneous attacks, rapid taps, distant directional
+attacks, diagonal aerial attacks and double jumps. Each character has its
+own supported command list.
+
+```powershell
+python tools/probe_movesets.py --exe build/hard_battle_move_probe.exe --rom $hardBattleRom --out build/special-moves.json --specials
+```
+
+The 175 scenarios cover 61 character-and-command combinations across the ten
+selectable fighters. The report checks for a recorded USA fighter state
+associated with each command in at least one timing variant. An interrupted
+attempt can complete without reaching that state; an execution stop or a
+command with no observed state makes the full probe fail. These observations
+track input and state coverage; damage, animation and timing equivalence
+require separate validation. The `specials` CTest label runs the two charged
+attack regressions. Use `--list-special-scenarios` on the executable to list
+the portrait-specific cases.

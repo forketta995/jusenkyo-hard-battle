@@ -81,6 +81,12 @@ if(BUILD_TESTING AND hard_battle_edition STREQUAL "hard_battle_usa")
             COMMAND hard_battle_move_probe "${RAMMA_HARD_BATTLE_ROM}" 6 "${scenario}")
         set_tests_properties(hard_battle_moveset_genma_${scenario} PROPERTIES LABELS "moveset" TIMEOUT 30)
     endforeach()
+    add_test(NAME hard_battle_special_mousse_charge
+        COMMAND hard_battle_move_probe "${RAMMA_HARD_BATTLE_ROM}" 4 special-release-forward-120)
+    add_test(NAME hard_battle_special_ukyo_charge
+        COMMAND hard_battle_move_probe "${RAMMA_HARD_BATTLE_ROM}" 5 special-release-down-90)
+    set_tests_properties(hard_battle_special_mousse_charge hard_battle_special_ukyo_charge
+        PROPERTIES LABELS "moveset;specials" TIMEOUT 30)
     foreach(cursor RANGE 0 9)
         add_test(NAME hard_battle_story_${cursor}
             COMMAND hard_battle_story_replay "${RAMMA_HARD_BATTLE_ROM}" "${cursor}")

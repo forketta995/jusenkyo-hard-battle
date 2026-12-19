@@ -50,7 +50,11 @@ The first-match moveset probe exercises 63 input scenarios per character,
 including attacks at different distances, airborne attacks, directional
 combinations and repeated inputs. All 630 cases pass on the current USA
 profile. The report records reached fighter states for further coverage work.
-See the [replay and moveset probe instructions](docs/hard-battle-reset.md#roster-replay).
+The special-command suite adds 175 input scenarios covering 61 documented
+character-and-command combinations. All complete and reach their associated
+fighter states across the timing variants. Combat damage, animation timing
+and every possible match-up still require further validation.
+See the [replay and moveset probe instructions](docs/hard-battle-reset.md#moveset-probes).
 
 The USA and Japan previews use the cartridge's original sound driver. The USA
 build can optionally load the Japanese title graphic from a second local ROM.

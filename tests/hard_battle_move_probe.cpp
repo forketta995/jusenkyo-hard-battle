@@ -16,6 +16,8 @@ using namespace hard_battle_replay;
 enum class Context {
     far, near, forward, retreat, crouch, crouch_forward, crouch_back, jump, forward_jump, back_jump,
     double_jump, jump_down, jump_attack, motion, reverse_motion, charge, charge_up, dash, rapid, hold, guard,
+    power_release_down, power_release_forward, power_release_back, distant_forward,
+    diagonal_down_forward, diagonal_down_back, diagonal_double_forward, diagonal_double_back,
 };
 
 struct ContextName {
@@ -47,7 +49,63 @@ struct Scenario {
     std::string name;
     Context context;
     uint16_t attack;
+    unsigned duration = 0;
+    unsigned roster = 0;
+    uint16_t charge_modifier = 0;
 };
+
+// Portrait-index masks keep the documented commands independent of the
+// cartridge's internal fighter IDs.
+constexpr unsigned ranmas = (1 << 0) | (1 << 1);
+constexpr unsigned akane = 1 << 2;
+constexpr unsigned shampoo = 1 << 3;
+constexpr unsigned mousse = 1 << 4;
+constexpr unsigned ukyo = 1 << 5;
+constexpr unsigned genma = 1 << 6;
+constexpr unsigned gosunkugi = 1 << 7;
+constexpr unsigned king = 1 << 8;
+constexpr unsigned ryoga = 1 << 9;
+constexpr unsigned all_fighters = (1 << 10) - 1;
+
+std::vector<Scenario> special_scenarios() {
+    std::vector<Scenario> cases;
+    const auto charge = [&](std::string_view direction, Context context, unsigned roster) {
+        for (unsigned frames : {60u, 90u, 120u, 180u}) {
+            cases.push_back({"special-release-" + std::string(direction) + "-" +
+                             std::to_string(frames), context, JOYPAD_B, frames, roster});
+        }
+        cases.push_back({"special-release-" + std::string(direction) + "-guarded",
+                         context, JOYPAD_B, 120, roster, JOYPAD_L});
+    };
+    charge("down", Context::power_release_down, ranmas | ukyo | ryoga);
+    charge("forward", Context::power_release_forward, all_fighters);
+    charge("back", Context::power_release_back, all_fighters);
+    cases.push_back({"special-distant-forward", Context::distant_forward, JOYPAD_B, 0,
+                     akane | mousse | ukyo | ryoga});
+    cases.push_back({"special-both", Context::far, JOYPAD_Y | JOYPAD_B, 0,
+                     ranmas | akane | shampoo | gosunkugi | ryoga});
+    cases.push_back({"special-close-both", Context::near, JOYPAD_Y | JOYPAD_B, 0, genma});
+    for (const auto &attack : attacks) {
+        if (attack.buttons != (JOYPAD_Y | JOYPAD_B)) {
+            cases.push_back({"special-rapid-" + std::string(attack.name), Context::rapid,
+                             attack.buttons, 40, ranmas | mousse | genma});
+        }
+    }
+    for (unsigned delay : {8u, 20u}) {
+        const auto suffix = "-" + std::to_string(delay);
+        cases.push_back({"special-air-down-forward" + suffix, Context::diagonal_down_forward,
+                         JOYPAD_B, delay, ranmas | shampoo | mousse | ryoga});
+        cases.push_back({"special-air-down-back" + suffix, Context::diagonal_down_back,
+                         JOYPAD_B, delay, ranmas | shampoo | mousse | king | ryoga});
+        cases.push_back({"special-air-down-neutral" + suffix, Context::jump_down,
+                         JOYPAD_B, delay, mousse});
+        cases.push_back({"special-double-forward" + suffix, Context::diagonal_double_forward,
+                         JOYPAD_X, delay, ranmas | shampoo});
+        cases.push_back({"special-double-back" + suffix, Context::diagonal_double_back,
+                         JOYPAD_X, delay, ranmas | shampoo});
+    }
+    return cases;
+}
 
 std::vector<Scenario> scenarios() {
     std::vector<Scenario> cases;
@@ -111,7 +169,8 @@ std::vector<InputSpan> inputs(const Scenario &test, uint16_t toward) {
     case Context::double_jump:
         return {{1, JOYPAD_X}, {10, 0}, {1, JOYPAD_X}, {5, 0}, {1, attack}, {80, 0}};
     case Context::jump_down:
-        return {{1, JOYPAD_X}, {8, 0}, {1, combine(JOYPAD_DOWN, attack)}, {80, 0}};
+        return {{1, JOYPAD_X}, {test.duration ? test.duration : 8, 0},
+                {1, combine(JOYPAD_DOWN, attack)}, {80, 0}};
     case Context::jump_attack:
         return {{1, combine(JOYPAD_X, attack)}, {80, 0}};
     case Context::motion:
@@ -128,7 +187,7 @@ std::vector<InputSpan> inputs(const Scenario &test, uint16_t toward) {
         return {{1, toward}, {1, 0}, {1, toward}, {1, combine(toward, attack)}, {60, 0}};
     case Context::rapid: {
         std::vector<InputSpan> steps;
-        for (unsigned tap = 0; tap < 16; ++tap) {
+        for (unsigned tap = 0; tap < (test.duration ? test.duration : 16); ++tap) {
             steps.push_back({1, attack});
             steps.push_back({2, 0});
         }
@@ -139,6 +198,28 @@ std::vector<InputSpan> inputs(const Scenario &test, uint16_t toward) {
         return {{60, attack}, {60, 0}};
     case Context::guard:
         return {{20, JOYPAD_L | JOYPAD_R}, {1, attack}, {60, 0}};
+    case Context::power_release_down:
+    case Context::power_release_forward:
+    case Context::power_release_back: {
+        const uint16_t direction = test.context == Context::power_release_down ? JOYPAD_DOWN :
+            test.context == Context::power_release_forward ? toward : away;
+        return {{test.duration, combine(JOYPAD_B, test.charge_modifier)}, {1, direction}, {120, 0}};
+    }
+    case Context::distant_forward:
+        return {{1, combine(toward, JOYPAD_B)}, {90, 0}};
+    case Context::diagonal_down_forward:
+    case Context::diagonal_down_back:
+    case Context::diagonal_double_forward:
+    case Context::diagonal_double_back: {
+        const bool backwards = test.context == Context::diagonal_down_back ||
+            test.context == Context::diagonal_double_back;
+        const bool double_jump = test.context == Context::diagonal_double_forward ||
+            test.context == Context::diagonal_double_back;
+        const uint16_t direction = backwards ? away : toward;
+        const uint16_t followup = double_jump ? combine(direction, JOYPAD_X) :
+            combine(JOYPAD_DOWN, JOYPAD_B);
+        return {{1, combine(direction, JOYPAD_X)}, {test.duration, direction}, {1, followup}, {90, 0}};
+    }
     }
     return {};
 }
@@ -146,12 +227,17 @@ std::vector<InputSpan> inputs(const Scenario &test, uint16_t toward) {
 struct Coverage {
     std::set<uint16_t> player_states;
     std::set<uint16_t> opponent_states;
+    std::set<uint16_t> command_states;
+    bool command_started = false;
     unsigned frames = 0;
     unsigned minimum_distance = 0xFFFF;
 
     void observe(const Cpu65816 &cpu) {
         player_states.insert(word(cpu, player_state));
         opponent_states.insert(word(cpu, opponent_state));
+        if (command_started) {
+            command_states.insert(word(cpu, player_state));
+        }
         minimum_distance = std::min(minimum_distance, separation(cpu));
         ++frames;
     }
@@ -168,6 +254,7 @@ struct Coverage {
         };
         print_states("player_states", player_states);
         print_states("opponent_states", opponent_states);
+        print_states("command_states", command_states);
         std::cout << std::endl;
     }
 };
@@ -258,6 +345,7 @@ ProbeResult run_probe(Replay &replay, Coverage &coverage, const Scenario &test) 
             return result;
         }
     }
+    coverage.command_started = true;
     const auto plan = inputs(test, forward(replay.cpu));
     for (size_t step = 0; step < plan.size(); ++step) {
         const auto input = plan[step];
@@ -285,13 +373,25 @@ std::string_view status(ProbeResult result) {
 } // namespace
 
 int main(int argc, char **argv) {
-    const auto cases = scenarios();
+    auto cases = scenarios();
     if (argc == 2 && std::string_view(argv[1]) == "--list-scenarios") {
         for (const auto &test : cases) {
             std::cout << test.name << '\n';
         }
         return 0;
     }
+    const auto specials = special_scenarios();
+    if (argc == 2 && std::string_view(argv[1]) == "--list-special-scenarios") {
+        for (unsigned cursor = 0; cursor < std::size(character_ids); ++cursor) {
+            for (const auto &test : specials) {
+                if (test.roster & (1u << cursor)) {
+                    std::cout << cursor << ' ' << test.name << '\n';
+                }
+            }
+        }
+        return 0;
+    }
+    cases.insert(cases.end(), specials.begin(), specials.end());
     if (argc != 4) {
         std::cerr << "Expected a ROM path, portrait index, and scenario name.\n";
         return 2;
@@ -301,7 +401,8 @@ int main(int argc, char **argv) {
     const auto parsed = std::from_chars(cursor.data(), cursor.data() + cursor.size(), replay.character);
     const auto scenario = std::ranges::find(cases, argv[3], &Scenario::name);
     if (parsed.ec != std::errc{} || parsed.ptr != cursor.data() + cursor.size() ||
-        replay.character >= std::size(character_ids) || scenario == cases.end()) {
+        replay.character >= std::size(character_ids) || scenario == cases.end() ||
+        (scenario->roster && !(scenario->roster & (1u << replay.character)))) {
         std::cerr << "Invalid portrait index or scenario name.\n";
         return 2;
     }
