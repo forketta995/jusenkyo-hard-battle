@@ -184,6 +184,25 @@ guarded variant), simultaneous attacks, rapid taps, distant directional
 attacks, diagonal aerial attacks and double jumps. Each character has its
 own supported command list.
 
+The inputs below use the original Type A SNES layout. Forward and back are
+relative to the other fighter. Release commands start by holding B.
+
+| Fighter | Release with direction | Other inputs |
+| --- | --- | --- |
+| Ranma | Down, forward or back | Y+B, rapid Y or B, diagonal jump then down+B, diagonal double jump |
+| Ranma-chan | Down, forward or back | Y+B, rapid Y or B, diagonal jump then down+B, diagonal double jump |
+| Akane | Forward or back | Y+B, distant forward+B |
+| Shampoo | Forward or back | Y+B, diagonal jump then down+B, diagonal double jump |
+| Mousse | Forward or back | Distant forward+B, rapid Y or B, jump then down+B |
+| Ukyo | Down, forward or back | Distant forward+B |
+| Genma | Forward or back | Close Y+B, rapid Y or B |
+| Gosunkugi | Forward or back | Y+B |
+| King | Forward or back | Backward jump then down+B |
+| Ryoga | A down, forward or back release is tested | Y+B, distant forward+B, diagonal jump then down+B |
+
+Across the tested variants, the probe uses X to jump, Y and B for attacks,
+and L for the guarded charge.
+
 ```powershell
 python tools/probe_movesets.py --exe build/hard_battle_move_probe.exe --rom $hardBattleRom --out build/special-moves.json --specials
 ```
@@ -196,4 +215,5 @@ command with no observed state makes the full probe fail. These observations
 track input and state coverage; damage, animation and timing equivalence
 require separate validation. The `specials` CTest label runs the two charged
 attack regressions. Use `--list-special-scenarios` on the executable to list
-the portrait-specific cases.
+the portrait-specific cases. With `--retry-report`, an unobserved command
+group repeats all of its selected timing variants.
