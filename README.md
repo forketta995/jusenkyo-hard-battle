@@ -11,7 +11,7 @@ in its release notes.
 
 | Edition | 1P | 2P Versus | Team Challenge | Options |
 | --- | --- | --- | --- | --- |
-| USA revision 0 | `██████████` **10/10 routes** · 100 match wins and title return verified by replay | `████` **4/4** · 100 matchups, 13 arenas | `░░░░` **0/4** · Gameplay pending | `█████` **5/5 settings** · Both controller ports available |
+| USA revision 0 | `██████████` **10/10 routes** · 100 match wins and title return verified by replay | `████` **4/4** · 100 matchups, 13 arenas | `████` **4/4** · 12 portraits, all 132 legal ordered matchups | `█████` **5/5 settings** · Both controller ports available |
 | Japan revision 0 | `▓░░░░░░░░░` **0/10 routes** · Ranma's first match, pause, Continue, and rematch verified | `░░░░` **0/4** · Gameplay pending | `░░░░` **0/4** · Gameplay pending | `░░░░░` **0/5** · Pending |
 | Europe (PAL) | `░░░░░░░░░░` **0/10 routes** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░` **0/4** · ROM profile pending | `░░░░░` **0/5** · ROM profile pending |
 
@@ -66,6 +66,25 @@ arenas. A separate input-driven run completes the same 200 matches and 400
 rounds using normal attacks. The special-command suite
 covers 183 scenarios and all 61 command combinations on each of the two ports.
 See the [Versus testing instructions](docs/hard-battle-reset.md#versus-replays).
+
+### USA Team Challenge
+
+Two players select five distinct fighters each from the twelve available
+portraits. Each pair plays a best-of-three match in its original arena.
+The final screen displays individual match results and the combined team
+score, then returns to the title when either player presses Start.
+
+The natural replay matrix completes 60 challenges, 300 matches and 600
+rounds, covering all 132 legal ordered fighter pairs with both winners and
+all 12 automatically selected arenas. The score matrix tests all 32
+possible match-outcome sequences, including three-round matches, and checks
+the recorded team score. Dedicated regression tests also cover duplicate
+selection, cancellation and a simultaneous KO.
+
+The Team Challenge combat probes exercise 183 documented special-command
+scenarios per port for the ten regular portraits, plus 190 exploratory
+input scenarios per port for the two additional portraits. See the
+[Team Challenge testing instructions](docs/hard-battle-reset.md#team-challenge-replays).
 
 The USA and Japan previews use the cartridge's original sound driver. The USA
 build can optionally load the Japanese title graphic from a second local ROM.
