@@ -479,6 +479,17 @@ def translate(rom, stops, conditional_stops, indexed_jumps, stack_dispatches,
         f'const uint32_t {symbol_prefix}_rom_size = {len(rom)};',
         f'const uint32_t {symbol_prefix}_rom_crc = 0x{zlib.crc32(rom):08X};',
         '',
+    ]
+    for address, lines in sorted(blocks.items()):
+        source.append(f'static BootResult block_{address:06X}(Cpu65816 *cpu) {{')
+        source.extend(f'    {line}' for line in lines)
+        if not lines[-1].startswith("return "):
+            # Approximate scanline progression until per-instruction timing is available.
+            source.append(f'    cpu_advance_raster(cpu, {approx_dots(lines)});')
+            source.append('    return BOOT_CONTINUE;')
+        source.append('}')
+        source.append('')
+    source.extend([
         'static BootResult run_blocks(Cpu65816 *cpu) {',
         '    const uint32_t started_at_frame = cpu->frame_count;',
         '    // Startup can spend several video frames polling clocked peripherals.',
@@ -486,17 +497,16 @@ def translate(rom, stops, conditional_stops, indexed_jumps, stack_dispatches,
         '    for (unsigned steps = 0; steps < step_limit; ++steps) {',
         '        cpu_deliver_irq(cpu);',
         '        const uint32_t block = cpu->pc;',
+        '        BootResult result = BOOT_CONTINUE;',
         '        switch (block) {',
-    ]
-    for address, lines in sorted(blocks.items()):
-        source.append(f'        case 0x{address:06X}:')
-        source.extend(f'            {line}' for line in lines)
-        if not lines[-1].startswith("return "):
-            # Approximate scanline progression until per-instruction timing is available.
-            source.append(f'            cpu_advance_raster(cpu, {approx_dots(lines)});')
-            source.append('            break;')
+    ])
+    for address in sorted(blocks):
+        source.append(f'        case 0x{address:06X}: result = block_{address:06X}(cpu); break;')
     source.extend([
         '        default: return BOOT_UNKNOWN_BLOCK;',
+        '        }',
+        '        if (result != BOOT_CONTINUE) {',
+        '            return result;',
         '        }',
         '        cpu->last_block = block;',
         '        if (cpu->unmapped_access) {',
