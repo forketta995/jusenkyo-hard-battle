@@ -96,6 +96,7 @@ std::wstring stop_message(BootResult result, const Cpu65816 &cpu) {
     case BOOT_AUDIO_FAULT: reason = L"Sound driver stopped"; break;
     case BOOT_STEP_LIMIT: reason = L"Frame step limit reached"; break;
     case BOOT_FRAME: break;
+    case BOOT_CONTINUE: break;  // Internal to run_blocks(); never returned here.
     }
     wchar_t message[96];
     std::swprintf(message, std::size(message), L"%ls at 0x%06X | F5: Restart",
