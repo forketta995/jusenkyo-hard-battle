@@ -1,5 +1,6 @@
 #include "snes_hdma.h"
 #include "snes_bus.h"
+#include "snes_registers.h"
 
 #include <algorithm>
 
@@ -45,7 +46,7 @@ void transfer(Cpu65816 *cpu, uint8_t *channel) {
     const auto bank = channel[indirect ? 7 : 4];
     auto *pointer = &channel[indirect ? 5 : 8];
     for (unsigned i = 0; i < lengths[mode] && !cpu->unmapped_access; ++i) {
-        const unsigned port = 0x2100 | static_cast<uint8_t>(channel[1] + port_offsets[mode][i]);
+        const unsigned port = SNES_PPU_BASE | static_cast<uint8_t>(channel[1] + port_offsets[mode][i]);
         if (to_cpu) {
             const uint16_t offset = word(pointer);
             store_word(pointer, offset + 1);
