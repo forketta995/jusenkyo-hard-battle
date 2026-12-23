@@ -11,6 +11,10 @@ import zlib
 
 
 DEFAULT_ANALYSIS_STATE_LIMIT = 750_000
+BOOT_STEP_LIMIT_BOOT = 2_000_000
+BOOT_STEP_LIMIT_RUNNING = 500_000
+APPROX_DOTS_MIN = 4
+APPROX_DOTS_PER_STATEMENT = 6
 
 
 IMPLIED = {
@@ -407,6 +411,11 @@ def decode_block(rom, entry, state, returns, stops, conditional_stops, indexed_j
     raise ValueError(f"Block at {entry:06X} exceeded the instruction limit.")
 
 
+def approx_dots(lines):
+    """Approximate scanline progression until per-instruction timing is available."""
+    return max(APPROX_DOTS_MIN, len(lines) * APPROX_DOTS_PER_STATEMENT)
+
+
 def translate(rom, stops, conditional_stops, indexed_jumps, stack_dispatches,
               interrupt_entries, interrupt_returns, preview_overrides, symbol_prefix,
               state_limit=DEFAULT_ANALYSIS_STATE_LIMIT, summarized_subroutines=()):
@@ -473,7 +482,7 @@ def translate(rom, stops, conditional_stops, indexed_jumps, stack_dispatches,
         'static BootResult run_blocks(Cpu65816 *cpu) {',
         '    const uint32_t started_at_frame = cpu->frame_count;',
         '    // Startup can spend several video frames polling clocked peripherals.',
-        '    const unsigned step_limit = cpu->running_frames ? 500000 : 2000000;',
+        f'    const unsigned step_limit = cpu->running_frames ? {BOOT_STEP_LIMIT_RUNNING} : {BOOT_STEP_LIMIT_BOOT};',
         '    for (unsigned steps = 0; steps < step_limit; ++steps) {',
         '        cpu_deliver_irq(cpu);',
         '        const uint32_t block = cpu->pc;',
@@ -484,7 +493,7 @@ def translate(rom, stops, conditional_stops, indexed_jumps, stack_dispatches,
         source.extend(f'            {line}' for line in lines)
         if not lines[-1].startswith("return "):
             # Approximate scanline progression until per-instruction timing is available.
-            source.append(f'            cpu_advance_raster(cpu, {max(4, len(lines) * 6)});')
+            source.append(f'            cpu_advance_raster(cpu, {approx_dots(lines)});')
             source.append('            break;')
     source.extend([
         '        default: return BOOT_UNKNOWN_BLOCK;',
