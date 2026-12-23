@@ -1,20 +1,21 @@
-# Hard Battle v0.3.0
+# Hard Battle v0.4.0
 
-Proposed tag `v0.3.0` and title **Jusenkyo Hard Battle v0.3.0 — Full USA 1P Roster**.
+Proposed tag `v0.4.0` and title **Jusenkyo Hard Battle v0.4.0 — Local 2P Versus**.
 
 ## Release notes
 
-- All ten selectable characters in the USA edition now have a complete 1P
-  route through ten matches, the ending, credits and return to the title.
-- Automated story replays cover 100 match wins using forced round results.
-  Combat probes exercise 630 general inputs and 175 special-command scenarios,
-  with observed fighter states for 61 character-and-command combinations.
-- Fixes cover missing combat, movement, projectile and story dispatch paths,
-  including charged attacks by Mousse and Ukyo.
-- The playable Options menu and existing audio and controller features from
-  v0.2.0 remain available.
-- Further natural combat testing, 2P Versus and Team Challenge gameplay
-  remain in development.
+- Local 2P Versus is playable in the USA edition, with all ten selectable
+  characters, all 13 arenas, independent character selection, pause and
+  resume, round results and rematches.
+- Two players can share a keyboard or use separate gamepads. The shared
+  SNES input layer supports XInput on Windows and SDL3 on Linux and macOS.
+- Automated input-driven replays complete 200 matches and 400 rounds across
+  all 100 character matchups, with both possible winners.
+- Combat tests cover 183 special-command scenarios per player and observe
+  the associated fighter states for all 61 command combinations on each port.
+- The full USA 1P roster and Options menu remain available.
+- Team Challenge, detailed combat accuracy testing and physical gamepad
+  validation remain in development. European ROM support is pending.
 - Japan revision 0 remains experimental with coverage through the first
   match, pause, Continue and rematch. The USA preview can load the Japanese
   title graphic from a second local ROM.
@@ -27,7 +28,7 @@ Proposed tag `v0.3.0` and title **Jusenkyo Hard Battle v0.3.0 — Full USA 1P Ro
 From the repository root, build a source ZIP and write its checksum.
 
 ```powershell
-$archive = 'dist/jusenkyo-hard-battle-builder-v0.3.0-windows.zip'
+$archive = 'dist/jusenkyo-hard-battle-builder-v0.4.0-windows.zip'
 python tools/package_builder.py --out $archive
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash.ToLowerInvariant()

@@ -2,7 +2,9 @@
 #define NOMINMAX
 #include "snes_preview.h"
 #include "snes_frame.h"
+#include "snes_preview_input.h"
 #include "wave_output.h"
+#include "xinput_gamepads.h"
 
 #include <algorithm>
 #include <chrono>
@@ -25,9 +27,12 @@ struct PreviewSession {
     SnesAudio audio;
     WaveOutput output;
     PreviewClock::time_point next_frame;
+    SnesPreviewInput input;
+    bool focused = true;
 
     bool boot() {
         output.close();
+        input.reset();
         const auto *rom = cpu.rom;
         const auto rom_size = cpu.rom_size;
         cpu_reset(&cpu);
@@ -48,20 +53,33 @@ struct PreviewSession {
     }
 };
 
-uint16_t controller_button(WPARAM key) {
+SnesInputBinding controller_button(WPARAM key) {
     switch (key) {
-    case VK_RETURN: return JOYPAD_START;
-    case VK_UP: return JOYPAD_UP;
-    case VK_DOWN: return JOYPAD_DOWN;
-    case VK_LEFT: return JOYPAD_LEFT;
-    case VK_RIGHT: return JOYPAD_RIGHT;
-    case 'Z': return JOYPAD_B;
-    case 'X': return JOYPAD_A;
-    case 'A': return JOYPAD_Y;
-    case 'S': return JOYPAD_X;
-    case 'Q': return JOYPAD_L;
-    case 'W': return JOYPAD_R;
-    default: return 0;
+    case VK_RETURN: return {0, JOYPAD_START};
+    case VK_TAB: return {0, JOYPAD_SELECT};
+    case VK_UP: return {0, JOYPAD_UP};
+    case VK_DOWN: return {0, JOYPAD_DOWN};
+    case VK_LEFT: return {0, JOYPAD_LEFT};
+    case VK_RIGHT: return {0, JOYPAD_RIGHT};
+    case 'Z': return {0, JOYPAD_B};
+    case 'X': return {0, JOYPAD_A};
+    case 'A': return {0, JOYPAD_Y};
+    case 'S': return {0, JOYPAD_X};
+    case 'Q': return {0, JOYPAD_L};
+    case 'W': return {0, JOYPAD_R};
+    case 'P': return {1, JOYPAD_START};
+    case 'B': return {1, JOYPAD_SELECT};
+    case 'I': return {1, JOYPAD_UP};
+    case 'K': return {1, JOYPAD_DOWN};
+    case 'J': return {1, JOYPAD_LEFT};
+    case 'L': return {1, JOYPAD_RIGHT};
+    case 'N': return {1, JOYPAD_B};
+    case 'M': return {1, JOYPAD_A};
+    case 'H': return {1, JOYPAD_Y};
+    case 'U': return {1, JOYPAD_X};
+    case 'Y': return {1, JOYPAD_L};
+    case 'O': return {1, JOYPAD_R};
+    default: return {};
     }
 }
 
@@ -153,6 +171,10 @@ LRESULT CALLBACK preview_window(HWND window, UINT message, WPARAM key, LPARAM da
         }
         // Keep audio and video on the same clock even if Windows batches timer messages.
         session->next_frame = std::max(session->next_frame, now - 3 * frame_period);
+        if (session->focused) {
+            poll_xinput_gamepads(session->input);
+        }
+        session->input.apply(session->cpu);
         do {
             const auto result = session->program.advance(&session->cpu);
             if (result != BOOT_FRAME || !snes_render_mode1(session->cpu.ppu, session->frame)) {
@@ -181,14 +203,18 @@ LRESULT CALLBACK preview_window(HWND window, UINT message, WPARAM key, LPARAM da
                 show_preview_error(session->program.name, L"Could not restart the interactive preview.");
             }
         } else {
-            session->cpu.joypad_input[0] |= controller_button(key);
+            session->input.keyboard(controller_button(key), true);
         }
         return 0;
     case WM_KEYUP:
-        session->cpu.joypad_input[0] &= ~controller_button(key);
+        session->input.keyboard(controller_button(key), false);
         return 0;
     case WM_KILLFOCUS:
-        session->cpu.joypad_input[0] = 0;
+        session->focused = false;
+        session->input.reset();
+        break;
+    case WM_SETFOCUS:
+        session->focused = true;
         break;
     }
     return DefWindowProcW(window, message, key, data);
@@ -213,7 +239,7 @@ std::filesystem::path preview_executable_path() {
 
 int run_snes_preview(HINSTANCE instance, int show_mode, const SnesPreviewProgram &program,
                      std::span<const uint8_t> rom) {
-    PreviewSession session{program, {}, {}, {}, {}, {}, {}};
+    PreviewSession session{program, {}, {}, {}, {}, {}, {}, {}, true};
     session.cpu.rom = rom.data();
     session.cpu.rom_size = static_cast<uint32_t>(rom.size());
     if (!session.boot()) {

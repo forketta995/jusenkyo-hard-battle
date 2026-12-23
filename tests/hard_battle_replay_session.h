@@ -52,8 +52,9 @@ struct Replay {
         return result == BOOT_CHECKPOINT;
     }
 
-    bool advance(unsigned count, uint16_t buttons = 0) {
+    bool advance(unsigned count, uint16_t buttons = 0, uint16_t second_buttons = 0) {
         cpu.joypad_input[0] = buttons;
+        cpu.joypad_input[1] = second_buttons;
         for (unsigned frame = 0; frame < count; ++frame) {
             result = hard_battle_preview_advance(&cpu);
             if (result != BOOT_FRAME) {
@@ -68,6 +69,10 @@ struct Replay {
         return advance(1, buttons) && advance(delay);
     }
 
+    bool tap_ports(uint16_t first, uint16_t second, unsigned delay) {
+        return advance(1, first, second) && advance(delay);
+    }
+
     void report(std::string_view status) const {
         std::cout << status << " cursor=" << character
                   << " player=" << fighter_id(cpu, player_id)
@@ -80,6 +85,7 @@ struct Replay {
                   << " db=0x" << static_cast<unsigned>(cpu.data_bank)
                   << " dp=0x" << cpu.direct_page << " a=0x" << cpu.accumulator
                   << " input=0x" << cpu.joypad_input[0]
+                  << " input2=0x" << cpu.joypad_input[1]
                   << " player_state=0x" << word(cpu, 0x0D20)
                   << " opponent_state=0x" << word(cpu, 0x0D22)
                   << " script=0x" << word(cpu, 0x8E)

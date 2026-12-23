@@ -207,7 +207,7 @@ and L for the guarded charge.
 python tools/probe_movesets.py --exe build/hard_battle_move_probe.exe --rom $hardBattleRom --out build/special-moves.json --specials
 ```
 
-The 175 scenarios cover 61 character-and-command combinations across the ten
+The 183 scenarios cover 61 character-and-command combinations across the ten
 selectable fighters. The report checks for a recorded USA fighter state
 associated with each command in at least one timing variant. An interrupted
 attempt can complete without reaching that state; an execution stop or a
@@ -217,3 +217,42 @@ require separate validation. The `specials` CTest label runs the two charged
 attack regressions. Use `--list-special-scenarios` on the executable to list
 the portrait-specific cases. With `--retry-report`, an unobserved command
 group repeats all of its selected timing variants.
+
+## Versus replays
+
+In the USA local 2P mode, select each portrait and confirm using that
+player's Start button. Use either controller to navigate the arena grid and
+confirm the arena. After the match, the original selection screen returns.
+Both controllers can pause and resume the match. See the [keyboard and
+gamepad mappings](../README.md#build-and-play).
+
+```powershell
+python tools/replay_versus.py --exe build/hard_battle_versus_replay.exe --rom $hardBattleRom --out build/versus.json
+python tools/replay_versus.py --exe build/hard_battle_versus_replay.exe --rom $hardBattleRom --out build/versus-natural.json --natural
+```
+
+The default matrix runs both possible winners for every ordered portrait
+pair, including mirror matches, and distributes the matches across the 13
+arena choices. It verifies control independence, rendered health bars,
+attacks, pause/resume, round transitions and return to selection. Only the
+test harness forces the round results. Add `--natural` to inflict damage and
+win with controller inputs. The natural matrix completes 200 matches and
+400 rounds across the same roster and arena choices. Add `--mirror` to focus on same-character
+matches, or use `--first`, `--second` and `--winner` to narrow the matrix.
+`--retry-report` repeats failed or missing cases in a separate report.
+
+The replay executable additionally accepts `--arena CURSOR`, `--split` for
+a three-round match and `--rematch` to start another match with different
+fighters. The `versus` CTest label includes a three-round rematch, natural
+victory in arena 12, and a second-port throw regression.
+
+The same special-command catalog and fighter-state checks can exercise
+either port in a local two-player match:
+
+```powershell
+python tools/probe_movesets.py --exe build/hard_battle_move_probe.exe --rom $hardBattleRom --out build/versus-p1-specials.json --specials --versus-port 0
+python tools/probe_movesets.py --exe build/hard_battle_move_probe.exe --rom $hardBattleRom --out build/versus-p2-specials.json --specials --versus-port 1
+```
+
+The tests use the original controller and scene paths. They share the
+Versus selection helper in `tests/hard_battle_versus_session.h`.

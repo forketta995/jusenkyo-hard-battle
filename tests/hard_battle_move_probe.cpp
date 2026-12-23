@@ -1,5 +1,6 @@
 #include "hard_battle_replay_session.h"
 #include "hard_battle_rom.h"
+#include "hard_battle_versus_session.h"
 
 #include <algorithm>
 #include <charconv>
@@ -17,7 +18,7 @@ enum class Context {
     far, near, forward, retreat, crouch, crouch_forward, crouch_back, jump, forward_jump, back_jump,
     double_jump, jump_down, jump_attack, motion, reverse_motion, charge, charge_up, dash, rapid, hold, guard,
     power_release_down, power_release_forward, power_release_back, distant_forward,
-    diagonal_down_forward, diagonal_down_back, diagonal_double_forward, diagonal_double_back,
+    diagonal_down_forward, diagonal_down_back, diagonal_double_forward, diagonal_double_back, rapid_near,
 };
 
 struct ContextName {
@@ -52,6 +53,7 @@ struct Scenario {
     unsigned duration = 0;
     unsigned roster = 0;
     uint16_t charge_modifier = 0;
+    unsigned versus_opponent = 0;
 };
 
 // Portrait-index masks keep the documented commands independent of the
@@ -84,11 +86,13 @@ std::vector<Scenario> special_scenarios() {
                      akane | mousse | ukyo | ryoga});
     cases.push_back({"special-both", Context::far, JOYPAD_Y | JOYPAD_B, 0,
                      ranmas | akane | shampoo | gosunkugi | ryoga});
-    cases.push_back({"special-close-both", Context::near, JOYPAD_Y | JOYPAD_B, 0, genma});
+    cases.push_back({"special-close-both", Context::near, JOYPAD_Y | JOYPAD_B, 0, genma, 0, 7});
     for (const auto &attack : attacks) {
         if (attack.buttons != (JOYPAD_Y | JOYPAD_B)) {
             cases.push_back({"special-rapid-" + std::string(attack.name), Context::rapid,
                              attack.buttons, 40, ranmas | mousse | genma});
+            cases.push_back({"special-rapid-" + std::string(attack.name) + "-near", Context::rapid_near,
+                             attack.buttons, 40, ranmas | mousse | genma, 0, 7});
         }
     }
     for (unsigned delay : {8u, 20u}) {
@@ -131,8 +135,9 @@ unsigned separation(const Cpu65816 &cpu) {
     return static_cast<unsigned>(std::abs(static_cast<int>(word(cpu, player_x)) - word(cpu, opponent_x)));
 }
 
-uint16_t forward(const Cpu65816 &cpu) {
-    return word(cpu, player_x) <= word(cpu, opponent_x) ? JOYPAD_RIGHT : JOYPAD_LEFT;
+uint16_t forward(const Cpu65816 &cpu, unsigned port) {
+    const bool player_on_left = word(cpu, player_x) <= word(cpu, opponent_x);
+    return player_on_left == (port == 0) ? JOYPAD_RIGHT : JOYPAD_LEFT;
 }
 
 uint16_t combine(uint16_t first, uint16_t second) {
@@ -185,7 +190,8 @@ std::vector<InputSpan> inputs(const Scenario &test, uint16_t toward) {
         return {{60, JOYPAD_DOWN}, {1, combine(JOYPAD_UP, attack)}, {60, 0}};
     case Context::dash:
         return {{1, toward}, {1, 0}, {1, toward}, {1, combine(toward, attack)}, {60, 0}};
-    case Context::rapid: {
+    case Context::rapid:
+    case Context::rapid_near: {
         std::vector<InputSpan> steps;
         for (unsigned tap = 0; tap < (test.duration ? test.duration : 16); ++tap) {
             steps.push_back({1, attack});
@@ -229,14 +235,17 @@ struct Coverage {
     std::set<uint16_t> opponent_states;
     std::set<uint16_t> command_states;
     bool command_started = false;
+    unsigned port = 0;
     unsigned frames = 0;
     unsigned minimum_distance = 0xFFFF;
 
     void observe(const Cpu65816 &cpu) {
-        player_states.insert(word(cpu, player_state));
-        opponent_states.insert(word(cpu, opponent_state));
+        const auto controlled = word(cpu, port == 0 ? player_state : opponent_state);
+        const auto other = word(cpu, port == 0 ? opponent_state : player_state);
+        player_states.insert(controlled);
+        opponent_states.insert(other);
         if (command_started) {
-            command_states.insert(word(cpu, player_state));
+            command_states.insert(controlled);
         }
         minimum_distance = std::min(minimum_distance, separation(cpu));
         ++frames;
@@ -276,11 +285,23 @@ bool enter_first_match(Replay &replay) {
     return false;
 }
 
+bool enter_probe_match(Replay &replay, unsigned portrait, int versus_port, unsigned neutral_portrait) {
+    if (versus_port < 0) {
+        replay.character = portrait;
+        return enter_first_match(replay);
+    }
+    replay.character = versus_port == 0 ? portrait : neutral_portrait;
+    const unsigned second = versus_port == 1 ? portrait : neutral_portrait;
+    return hard_battle_versus::enter_versus(replay) &&
+           hard_battle_versus::select_fighters(replay, second, 1);
+}
+
 enum class ProbeResult { complete, runtime_stop, round_ended, setup_stop };
 
-ProbeResult advance_probe(Replay &replay, Coverage &coverage, InputSpan input) {
+ProbeResult advance_probe(Replay &replay, Coverage &coverage, InputSpan input, uint16_t other_input = 0) {
     for (unsigned frame = 0; frame < input.frames; ++frame) {
-        if (!replay.advance(1, input.buttons)) {
+        if (!replay.advance(1, coverage.port == 0 ? input.buttons : other_input,
+                            coverage.port == 1 ? input.buttons : other_input)) {
             return ProbeResult::runtime_stop;
         }
         coverage.observe(replay.cpu);
@@ -292,21 +313,31 @@ ProbeResult advance_probe(Replay &replay, Coverage &coverage, InputSpan input) {
     return ProbeResult::complete;
 }
 
-ProbeResult run_probe(Replay &replay, Coverage &coverage, const Scenario &test) {
-    if (!enter_first_match(replay)) {
+ProbeResult run_probe(Replay &replay, Coverage &coverage, const Scenario &test,
+                      unsigned portrait, int versus_port) {
+    if (!enter_probe_match(replay, portrait, versus_port, test.versus_opponent)) {
         return replay.result == BOOT_FRAME ? ProbeResult::setup_stop : ProbeResult::runtime_stop;
     }
     coverage.observe(replay.cpu);
     std::cout << "setup distance=" << separation(replay.cpu) << std::endl;
-    if (test.context == Context::near || test.context == Context::forward || test.context == Context::retreat) {
-        constexpr unsigned close_distance = 64;
+    if (test.context == Context::near || test.context == Context::forward ||
+        test.context == Context::retreat || test.context == Context::rapid_near) {
+        const unsigned close_distance = test.roster && test.context == Context::near ? 40 : 64;
+        const bool mutual_approach = versus_port >= 0 && test.roster && test.context == Context::near;
+        const auto other_direction = [&](uint16_t direction) -> uint16_t {
+            if (!mutual_approach) {
+                return 0;
+            }
+            return direction == JOYPAD_LEFT ? JOYPAD_RIGHT : JOYPAD_LEFT;
+        };
         const unsigned starting_distance = separation(replay.cpu);
         unsigned nearest = starting_distance;
         size_t nearest_frame = 0;
         std::vector<uint16_t> approach;
         for (unsigned frame = 0; frame < 120 && separation(replay.cpu) > close_distance; ++frame) {
-            approach.push_back(forward(replay.cpu));
-            const auto result = advance_probe(replay, coverage, {1, approach.back()});
+            approach.push_back(forward(replay.cpu, coverage.port));
+            const auto result = advance_probe(replay, coverage, {1, approach.back()},
+                                              other_direction(approach.back()));
             if (result != ProbeResult::complete) {
                 return result;
             }
@@ -322,12 +353,13 @@ ProbeResult run_probe(Replay &replay, Coverage &coverage, const Scenario &test) 
                 return ProbeResult::setup_stop;
             }
             const std::span<const uint8_t> rom{replay.cpu.rom, replay.cpu.rom_size};
-            if (!replay.boot(rom) || !enter_first_match(replay)) {
+            if (!replay.boot(rom) || !enter_probe_match(replay, portrait, versus_port, test.versus_opponent)) {
                 return replay.result == BOOT_FRAME ? ProbeResult::setup_stop : ProbeResult::runtime_stop;
             }
             coverage.observe(replay.cpu);
             for (size_t frame = 0; frame < nearest_frame; ++frame) {
-                const auto result = advance_probe(replay, coverage, {1, approach[frame]});
+                const auto result = advance_probe(replay, coverage, {1, approach[frame]},
+                                                  other_direction(approach[frame]));
                 if (result != ProbeResult::complete) {
                     return result;
                 }
@@ -336,7 +368,8 @@ ProbeResult run_probe(Replay &replay, Coverage &coverage, const Scenario &test) 
                 return ProbeResult::setup_stop;
             }
         } else {
-            if (const auto result = advance_probe(replay, coverage, {8, forward(replay.cpu)});
+            const auto direction = forward(replay.cpu, coverage.port);
+            if (const auto result = advance_probe(replay, coverage, {8, direction}, other_direction(direction));
                 result != ProbeResult::complete) {
                 return result;
             }
@@ -346,7 +379,7 @@ ProbeResult run_probe(Replay &replay, Coverage &coverage, const Scenario &test) 
         }
     }
     coverage.command_started = true;
-    const auto plan = inputs(test, forward(replay.cpu));
+    const auto plan = inputs(test, forward(replay.cpu, coverage.port));
     for (size_t step = 0; step < plan.size(); ++step) {
         const auto input = plan[step];
         std::cout << "input step=" << step << " frames=" << input.frames
@@ -392,17 +425,26 @@ int main(int argc, char **argv) {
         return 0;
     }
     cases.insert(cases.end(), specials.begin(), specials.end());
-    if (argc != 4) {
-        std::cerr << "Expected a ROM path, portrait index, and scenario name.\n";
+    if (argc != 4 && argc != 6) {
+        std::cerr << "Expected a ROM path, portrait index, scenario name and optional --versus-port 0|1.\n";
         return 2;
     }
     Replay replay;
+    unsigned portrait = 0;
+    int versus_port = -1;
+    if (argc == 6) {
+        const std::string_view port = argv[5];
+        if (std::string_view(argv[4]) != "--versus-port" || (port != "0" && port != "1")) {
+            return 2;
+        }
+        versus_port = port[0] - '0';
+    }
     const std::string_view cursor = argv[2];
-    const auto parsed = std::from_chars(cursor.data(), cursor.data() + cursor.size(), replay.character);
+    const auto parsed = std::from_chars(cursor.data(), cursor.data() + cursor.size(), portrait);
     const auto scenario = std::ranges::find(cases, argv[3], &Scenario::name);
     if (parsed.ec != std::errc{} || parsed.ptr != cursor.data() + cursor.size() ||
-        replay.character >= std::size(character_ids) || scenario == cases.end() ||
-        (scenario->roster && !(scenario->roster & (1u << replay.character)))) {
+        portrait >= std::size(character_ids) || scenario == cases.end() ||
+        (scenario->roster && !(scenario->roster & (1u << portrait)))) {
         std::cerr << "Invalid portrait index or scenario name.\n";
         return 2;
     }
@@ -412,7 +454,11 @@ int main(int argc, char **argv) {
         return 2;
     }
     Coverage coverage;
-    const auto result = replay.boot(rom) ? run_probe(replay, coverage, *scenario) : ProbeResult::runtime_stop;
+    coverage.port = versus_port == 1 ? 1 : 0;
+    std::cout << "probe-mode port=" << coverage.port << " portrait=" << portrait
+              << " versus=" << (versus_port >= 0) << '\n';
+    const auto result = replay.boot(rom) ? run_probe(replay, coverage, *scenario, portrait, versus_port) :
+        ProbeResult::runtime_stop;
     coverage.report("coverage");
     replay.report(status(result));
     return result == ProbeResult::complete ? 0 : 1;

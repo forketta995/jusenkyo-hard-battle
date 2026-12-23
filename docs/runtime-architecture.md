@@ -6,7 +6,7 @@ targets. Hard Battle is the first game linked to the runtime.
 | Location | Responsibility |
 | --- | --- |
 | `src/runtime/snes/` | 65C816 instructions and control flow, SNES bus and DMA, raster timing, PPU rendering, and SPC700 audio driver execution. |
-| `src/runtime/platform/win32/` | The preview window, keyboard input, frame pacing, drawing, and queued PCM playback. The game supplies the boot and frame callbacks. |
+| `src/runtime/platform/win32/` | The preview window, keyboard and XInput devices, frame pacing, drawing, and queued PCM playback. The game supplies the boot and frame callbacks. |
 | `src/runtime/platform/sdl3/` | The same preview host for macOS and Linux on SDL3, with gamepad input, frame capture and an optional scripted input mode. |
 | `src/runtime/games/hard_battle/` | Shared game entry points, ROM loading, boot diagnostics, and preview behavior. |
 | `src/runtime/rom_file.*` | Loading the ROM path and validating a local file against the expected length and CRC. |
@@ -55,6 +55,14 @@ callbacks.
 `SnesAudio` owns the sound chip state and converts raster dots into SPC700
 clocks. The SNES bus hands off the cartridge's uploaded audio driver after
 the IPL transfer. The Windows preview consumes a PCM block per video frame.
+
+`SnesPreviewInput` in the shared SNES runtime owns the two host controller
+assignments. Keyboard, gamepad and scripted masks are merged independently for
+each port. The Win32 XInput and SDL3 adapters translate device inputs into SNES
+button masks. Devices retain their assigned port while connected. The SNES
+bus latches the resulting words through the standard auto-read registers.
+The host input test verifies simultaneous inputs, disconnect and reconnect,
+focus loss, reset and bus latching without loading a cartridge.
 
 The current lifter and runtime cover the HiROM mapping and the hardware
 operations exercised by Hard Battle. Another cartridge may need additional

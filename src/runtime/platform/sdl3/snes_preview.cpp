@@ -1,6 +1,8 @@
 #include "snes_preview.h"
 #include "snes_audio.h"
 #include "snes_frame.h"
+#include "snes_preview_input.h"
+#include "sdl_gamepads.h"
 
 #include <SDL3/SDL.h>
 
@@ -71,7 +73,8 @@ private:
 };
 
 // SNES_PREVIEW_SCRIPT="frame:command;..." where command is a hex joypad mask held from
-// that frame on, "shot" to save the presented window, or "quit".
+// that frame on (optional comma-separated second port), "shot" to save the
+// presented window, or "quit".
 struct ScriptStep {
     uint32_t frame;
     std::string command;
@@ -103,13 +106,13 @@ struct PreviewSession {
     SnesAudio audio;
     AudioOutput output;
     PreviewClock::time_point next_frame;
-    uint16_t keyboard = 0;
-    uint16_t gamepad = 0;
+    SnesPreviewInput input;
+    SdlGamepads gamepads;
+    bool focused = true;
     bool running = false;
     std::vector<ScriptStep> script;
     size_t script_next = 0;
     uint32_t frames = 0;
-    uint16_t scripted = 0;
     bool shot_pending = false;
     bool script_quit = false;
 
@@ -121,7 +124,11 @@ struct PreviewSession {
             } else if (command == "quit") {
                 script_quit = true;
             } else {
-                scripted = static_cast<uint16_t>(std::stoul(command, nullptr, 16));
+                const auto comma = command.find(',');
+                input.script(0, static_cast<uint16_t>(std::stoul(command, nullptr, 16)));
+                if (comma != std::string::npos) {
+                    input.script(1, static_cast<uint16_t>(std::stoul(command.substr(comma + 1), nullptr, 16)));
+                }
             }
         }
     }
@@ -130,7 +137,7 @@ struct PreviewSession {
         output.close();
         frames = 0;
         script_next = 0;
-        scripted = 0;
+        input.reset();
         const auto *rom = cpu.rom;
         const auto rom_size = cpu.rom_size;
         cpu_reset(&cpu);
@@ -152,37 +159,33 @@ struct PreviewSession {
     }
 };
 
-uint16_t keyboard_button(SDL_Scancode key) {
+SnesInputBinding keyboard_button(SDL_Scancode key) {
     switch (key) {
-    case SDL_SCANCODE_RETURN: return JOYPAD_START;
-    case SDL_SCANCODE_UP: return JOYPAD_UP;
-    case SDL_SCANCODE_DOWN: return JOYPAD_DOWN;
-    case SDL_SCANCODE_LEFT: return JOYPAD_LEFT;
-    case SDL_SCANCODE_RIGHT: return JOYPAD_RIGHT;
-    case SDL_SCANCODE_Z: return JOYPAD_B;
-    case SDL_SCANCODE_X: return JOYPAD_A;
-    case SDL_SCANCODE_A: return JOYPAD_Y;
-    case SDL_SCANCODE_S: return JOYPAD_X;
-    case SDL_SCANCODE_Q: return JOYPAD_L;
-    case SDL_SCANCODE_W: return JOYPAD_R;
-    default: return 0;
-    }
-}
-
-uint16_t gamepad_button(Uint8 button) {
-    switch (button) {
-    case SDL_GAMEPAD_BUTTON_START: return JOYPAD_START;
-    case SDL_GAMEPAD_BUTTON_DPAD_UP: return JOYPAD_UP;
-    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return JOYPAD_DOWN;
-    case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return JOYPAD_LEFT;
-    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return JOYPAD_RIGHT;
-    case SDL_GAMEPAD_BUTTON_SOUTH: return JOYPAD_B;
-    case SDL_GAMEPAD_BUTTON_EAST: return JOYPAD_A;
-    case SDL_GAMEPAD_BUTTON_WEST: return JOYPAD_Y;
-    case SDL_GAMEPAD_BUTTON_NORTH: return JOYPAD_X;
-    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return JOYPAD_L;
-    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return JOYPAD_R;
-    default: return 0;
+    case SDL_SCANCODE_RETURN: return {0, JOYPAD_START};
+    case SDL_SCANCODE_TAB: return {0, JOYPAD_SELECT};
+    case SDL_SCANCODE_UP: return {0, JOYPAD_UP};
+    case SDL_SCANCODE_DOWN: return {0, JOYPAD_DOWN};
+    case SDL_SCANCODE_LEFT: return {0, JOYPAD_LEFT};
+    case SDL_SCANCODE_RIGHT: return {0, JOYPAD_RIGHT};
+    case SDL_SCANCODE_Z: return {0, JOYPAD_B};
+    case SDL_SCANCODE_X: return {0, JOYPAD_A};
+    case SDL_SCANCODE_A: return {0, JOYPAD_Y};
+    case SDL_SCANCODE_S: return {0, JOYPAD_X};
+    case SDL_SCANCODE_Q: return {0, JOYPAD_L};
+    case SDL_SCANCODE_W: return {0, JOYPAD_R};
+    case SDL_SCANCODE_P: return {1, JOYPAD_START};
+    case SDL_SCANCODE_B: return {1, JOYPAD_SELECT};
+    case SDL_SCANCODE_I: return {1, JOYPAD_UP};
+    case SDL_SCANCODE_K: return {1, JOYPAD_DOWN};
+    case SDL_SCANCODE_J: return {1, JOYPAD_LEFT};
+    case SDL_SCANCODE_L: return {1, JOYPAD_RIGHT};
+    case SDL_SCANCODE_N: return {1, JOYPAD_B};
+    case SDL_SCANCODE_M: return {1, JOYPAD_A};
+    case SDL_SCANCODE_H: return {1, JOYPAD_Y};
+    case SDL_SCANCODE_U: return {1, JOYPAD_X};
+    case SDL_SCANCODE_Y: return {1, JOYPAD_L};
+    case SDL_SCANCODE_O: return {1, JOYPAD_R};
+    default: return {};
     }
 }
 
@@ -219,7 +222,10 @@ void advance_frames(PreviewSession &session, SDL_Window *window) {
             // present the frame before the scripted capture or exit
             return;
         }
-        session.cpu.joypad_input[0] = session.keyboard | session.gamepad | session.scripted;
+        if (session.focused) {
+            session.gamepads.poll(session.input);
+        }
+        session.input.apply(session.cpu);
         const auto result = session.program.advance(&session.cpu);
         ++session.frames;
         if (result != BOOT_FRAME || !snes_render_mode1(session.cpu.ppu, session.frame)) {
@@ -297,7 +303,11 @@ int run_snes_preview(const SnesPreviewProgram &program, std::span<const uint8_t>
         session->script = parse_script(SDL_getenv("SNES_PREVIEW_SCRIPT"));
         for (const auto &step : session->script) {
             if (step.command != "shot" && step.command != "quit") {
+                const auto comma = step.command.find(',');
                 (void)std::stoul(step.command, nullptr, 16);
+                if (comma != std::string::npos) {
+                    (void)std::stoul(step.command.substr(comma + 1), nullptr, 16);
+                }
             }
         }
     } catch (const std::exception &) {
@@ -324,6 +334,7 @@ int run_snes_preview(const SnesPreviewProgram &program, std::span<const uint8_t>
     }
     SDL_SetTextureScaleMode(sdl.texture, SDL_SCALEMODE_NEAREST);
 
+    session->gamepads.refresh(session->input);
     bool quit = false;
     while (!quit) {
         SDL_Event event;
@@ -344,35 +355,24 @@ int run_snes_preview(const SnesPreviewProgram &program, std::span<const uint8_t>
                 } else if (event.key.scancode == SDL_SCANCODE_F12 && !event.key.repeat) {
                     save_screenshot(session->frame, program);
                 } else {
-                    session->keyboard |= keyboard_button(event.key.scancode);
+                    session->input.keyboard(keyboard_button(event.key.scancode), true);
                 }
                 break;
             case SDL_EVENT_KEY_UP:
-                session->keyboard &= ~keyboard_button(event.key.scancode);
+                session->input.keyboard(keyboard_button(event.key.scancode), false);
                 break;
             case SDL_EVENT_WINDOW_FOCUS_LOST:
-                session->keyboard = 0;
+                session->focused = false;
+                session->input.clear_keyboard();
+                // Clear host gamepad state while keeping scripted input intact.
+                session->input.clear_gamepads();
+                break;
+            case SDL_EVENT_WINDOW_FOCUS_GAINED:
+                session->focused = true;
                 break;
             case SDL_EVENT_GAMEPAD_ADDED:
-                SDL_OpenGamepad(event.gdevice.which);
-                break;
             case SDL_EVENT_GAMEPAD_REMOVED:
-                if (auto *pad = SDL_GetGamepadFromID(event.gdevice.which)) {
-                    SDL_CloseGamepad(pad);
-                }
-                session->gamepad = 0;
-                break;
-            case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-                if (event.gbutton.button == SDL_GAMEPAD_BUTTON_BACK) {
-                    if (session->boot()) {
-                        SDL_SetWindowTitle(sdl.window, session->title.c_str());
-                    }
-                } else {
-                    session->gamepad |= gamepad_button(event.gbutton.button);
-                }
-                break;
-            case SDL_EVENT_GAMEPAD_BUTTON_UP:
-                session->gamepad &= ~gamepad_button(event.gbutton.button);
+                session->gamepads.refresh(session->input);
                 break;
             }
         }
