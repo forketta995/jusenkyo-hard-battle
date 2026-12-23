@@ -73,6 +73,17 @@ if(BUILD_TESTING AND hard_battle_edition STREQUAL "hard_battle_usa")
     target_link_libraries(hard_battle_move_probe PRIVATE hard_battle)
     add_executable(hard_battle_versus_replay tests/hard_battle_versus_replay.cpp)
     target_link_libraries(hard_battle_versus_replay PRIVATE hard_battle)
+    add_executable(hard_battle_team_replay tests/hard_battle_team_replay.cpp)
+    target_link_libraries(hard_battle_team_replay PRIVATE hard_battle)
+    add_test(NAME hard_battle_team_natural
+        COMMAND hard_battle_team_replay "${RAMMA_HARD_BATTLE_ROM}" 0,1,2,3,4 6,7,8,9,10 10 --natural)
+    add_test(NAME hard_battle_team_split_draw
+        COMMAND hard_battle_team_replay "${RAMMA_HARD_BATTLE_ROM}" 0,3,5,8,10 1,2,6,9,11 21
+                --split --cancel --draw)
+    add_test(NAME hard_battle_team_extra_probe
+        COMMAND hard_battle_move_probe "${RAMMA_HARD_BATTLE_ROM}" 11 extra-release-forward-120 --team-port 1)
+    set_tests_properties(hard_battle_team_natural hard_battle_team_split_draw hard_battle_team_extra_probe
+        PROPERTIES LABELS "team" TIMEOUT 90)
     add_test(NAME hard_battle_versus_split_and_rematch
         COMMAND hard_battle_versus_replay "${RAMMA_HARD_BATTLE_ROM}" 0 2 0 --split --rematch)
     add_test(NAME hard_battle_versus_natural_stage12

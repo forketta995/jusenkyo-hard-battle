@@ -1,6 +1,7 @@
 #include "hard_battle_replay_session.h"
 #include "hard_battle_rom.h"
 #include "hard_battle_versus_session.h"
+#include "hard_battle_team_session.h"
 
 #include <algorithm>
 #include <charconv>
@@ -268,6 +269,8 @@ struct Coverage {
     }
 };
 
+enum class MatchMode { story, versus, team };
+
 bool enter_first_match(Replay &replay) {
     if (!select_character(replay, false)) {
         return false;
@@ -285,13 +288,36 @@ bool enter_first_match(Replay &replay) {
     return false;
 }
 
-bool enter_probe_match(Replay &replay, unsigned portrait, int versus_port, unsigned neutral_portrait) {
-    if (versus_port < 0) {
+bool enter_probe_match(Replay &replay, unsigned portrait, MatchMode mode, unsigned port,
+                       unsigned neutral_portrait) {
+    if (mode == MatchMode::story) {
         replay.character = portrait;
         return enter_first_match(replay);
     }
-    replay.character = versus_port == 0 ? portrait : neutral_portrait;
-    const unsigned second = versus_port == 1 ? portrait : neutral_portrait;
+    if (mode == MatchMode::team && neutral_portrait == portrait) {
+        neutral_portrait = (portrait + 1) % hard_battle_team::roster_size;
+    }
+    replay.character = port == 0 ? portrait : neutral_portrait;
+    const unsigned second = port == 1 ? portrait : neutral_portrait;
+    if (mode == MatchMode::team) {
+        using namespace hard_battle_team;
+        Team first_team{}, second_team{};
+        first_team[0] = replay.character;
+        second_team[0] = second;
+        unsigned candidate = 0;
+        for (unsigned index = 1; index < team_size; ++index) {
+            for (auto *team : {&first_team, &second_team}) {
+                while (candidate == replay.character || candidate == second) {
+                    ++candidate;
+                }
+                (*team)[index] = candidate++;
+            }
+        }
+        return select_teams(replay, first_team, second_team, false) &&
+               wait_until(replay, 1800, round_ready) &&
+               fighter_id(replay.cpu, player_id) == team_character_ids[first_team[0]] &&
+               fighter_id(replay.cpu, opponent_id) == team_character_ids[second_team[0]];
+    }
     return hard_battle_versus::enter_versus(replay) &&
            hard_battle_versus::select_fighters(replay, second, 1);
 }
@@ -314,8 +340,8 @@ ProbeResult advance_probe(Replay &replay, Coverage &coverage, InputSpan input, u
 }
 
 ProbeResult run_probe(Replay &replay, Coverage &coverage, const Scenario &test,
-                      unsigned portrait, int versus_port) {
-    if (!enter_probe_match(replay, portrait, versus_port, test.versus_opponent)) {
+                      unsigned portrait, MatchMode mode) {
+    if (!enter_probe_match(replay, portrait, mode, coverage.port, test.versus_opponent)) {
         return replay.result == BOOT_FRAME ? ProbeResult::setup_stop : ProbeResult::runtime_stop;
     }
     coverage.observe(replay.cpu);
@@ -323,7 +349,7 @@ ProbeResult run_probe(Replay &replay, Coverage &coverage, const Scenario &test,
     if (test.context == Context::near || test.context == Context::forward ||
         test.context == Context::retreat || test.context == Context::rapid_near) {
         const unsigned close_distance = test.roster && test.context == Context::near ? 40 : 64;
-        const bool mutual_approach = versus_port >= 0 && test.roster && test.context == Context::near;
+        const bool mutual_approach = mode != MatchMode::story && test.roster && test.context == Context::near;
         const auto other_direction = [&](uint16_t direction) -> uint16_t {
             if (!mutual_approach) {
                 return 0;
@@ -353,7 +379,7 @@ ProbeResult run_probe(Replay &replay, Coverage &coverage, const Scenario &test,
                 return ProbeResult::setup_stop;
             }
             const std::span<const uint8_t> rom{replay.cpu.rom, replay.cpu.rom_size};
-            if (!replay.boot(rom) || !enter_probe_match(replay, portrait, versus_port, test.versus_opponent)) {
+            if (!replay.boot(rom) || !enter_probe_match(replay, portrait, mode, coverage.port, test.versus_opponent)) {
                 return replay.result == BOOT_FRAME ? ProbeResult::setup_stop : ProbeResult::runtime_stop;
             }
             coverage.observe(replay.cpu);
@@ -414,6 +440,25 @@ int main(int argc, char **argv) {
         return 0;
     }
     const auto specials = special_scenarios();
+    auto extra = specials;
+    constexpr unsigned bonus_portraits = (1u << 10) | (1u << 11);
+    for (auto &scenario : extra) {
+        scenario.name.replace(0, std::string_view("special-").size(), "extra-");
+        scenario.roster = bonus_portraits;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--list-team-scenarios") {
+        for (unsigned cursor = 0; cursor < hard_battle_team::roster_size; ++cursor) {
+            for (const auto &test : cases) {
+                std::cout << cursor << ' ' << test.name << '\n';
+            }
+            if (bonus_portraits & (1u << cursor)) {
+                for (const auto &test : extra) {
+                    std::cout << cursor << ' ' << test.name << '\n';
+                }
+            }
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--list-special-scenarios") {
         for (unsigned cursor = 0; cursor < std::size(character_ids); ++cursor) {
             for (const auto &test : specials) {
@@ -425,25 +470,32 @@ int main(int argc, char **argv) {
         return 0;
     }
     cases.insert(cases.end(), specials.begin(), specials.end());
+    cases.insert(cases.end(), extra.begin(), extra.end());
     if (argc != 4 && argc != 6) {
-        std::cerr << "Expected a ROM path, portrait index, scenario name and optional --versus-port 0|1.\n";
+        std::cerr << "Expected a ROM path, portrait index, scenario name and optional "
+                     "--versus-port 0|1 or --team-port 0|1.\n";
         return 2;
     }
     Replay replay;
     unsigned portrait = 0;
-    int versus_port = -1;
+    MatchMode mode = MatchMode::story;
+    unsigned port_index = 0;
     if (argc == 6) {
         const std::string_view port = argv[5];
-        if (std::string_view(argv[4]) != "--versus-port" || (port != "0" && port != "1")) {
+        const std::string_view mode_flag = argv[4];
+        if ((mode_flag != "--versus-port" && mode_flag != "--team-port") ||
+            (port != "0" && port != "1")) {
             return 2;
         }
-        versus_port = port[0] - '0';
+        mode = mode_flag == "--team-port" ? MatchMode::team : MatchMode::versus;
+        port_index = port[0] - '0';
     }
     const std::string_view cursor = argv[2];
     const auto parsed = std::from_chars(cursor.data(), cursor.data() + cursor.size(), portrait);
     const auto scenario = std::ranges::find(cases, argv[3], &Scenario::name);
     if (parsed.ec != std::errc{} || parsed.ptr != cursor.data() + cursor.size() ||
-        portrait >= std::size(character_ids) || scenario == cases.end() ||
+        portrait >= (mode == MatchMode::team ? hard_battle_team::roster_size : std::size(character_ids)) ||
+        scenario == cases.end() ||
         (scenario->roster && !(scenario->roster & (1u << portrait)))) {
         std::cerr << "Invalid portrait index or scenario name.\n";
         return 2;
@@ -454,10 +506,10 @@ int main(int argc, char **argv) {
         return 2;
     }
     Coverage coverage;
-    coverage.port = versus_port == 1 ? 1 : 0;
+    coverage.port = port_index;
     std::cout << "probe-mode port=" << coverage.port << " portrait=" << portrait
-              << " versus=" << (versus_port >= 0) << '\n';
-    const auto result = replay.boot(rom) ? run_probe(replay, coverage, *scenario, portrait, versus_port) :
+              << " versus=" << (mode == MatchMode::versus) << " team=" << (mode == MatchMode::team) << '\n';
+    const auto result = replay.boot(rom) ? run_probe(replay, coverage, *scenario, portrait, mode) :
         ProbeResult::runtime_stop;
     coverage.report("coverage");
     replay.report(status(result));

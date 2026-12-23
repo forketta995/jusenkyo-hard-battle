@@ -10,13 +10,18 @@ import subprocess
 from replay_roster import CHARACTERS, run_replay_process
 from special_move_states import command_state, summarize_activations
 
+TEAM_CHARACTERS = (*CHARACTERS, "Portrait 10", "Portrait 11")
 
-def run_case(executable, rom, cursor, scenario, timeout, versus_port):
+
+def run_case(executable, rom, cursor, scenario, timeout, versus_port, team_port):
     command = [str(executable), str(rom), str(cursor), scenario]
     if versus_port is not None:
         command.extend(["--versus-port", str(versus_port)])
-    return {"cursor": cursor, "character": CHARACTERS[cursor], "scenario": scenario,
-            "versus_port": versus_port, "command": command, **run_replay_process(command, timeout)}
+    if team_port is not None:
+        command.extend(["--team-port", str(team_port)])
+    return {"cursor": cursor, "character": TEAM_CHARACTERS[cursor], "scenario": scenario,
+            "versus_port": versus_port, "team_port": team_port,
+            "command": command, **run_replay_process(command, timeout)}
 
 
 def summarize(results, total):
@@ -50,7 +55,7 @@ def summarize(results, total):
             "counts": dict(counts[character]),
             "player_states": sorted(states[character]),
             "opponent_states": sorted(opponent_states[character]),
-        } for character in CHARACTERS if character in counts},
+        } for character in TEAM_CHARACTERS if character in counts},
         "failures": [{"status": kind, "pc": pc, "last": block, "cases": cases}
                      for (kind, pc, block), cases in sorted(failures.items())],
     }
@@ -81,21 +86,25 @@ def main():
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--timeout", type=int, default=30)
-    parser.add_argument("--cursor", type=int, choices=range(len(CHARACTERS)), action="append")
+    parser.add_argument("--cursor", type=int, choices=range(len(TEAM_CHARACTERS)), action="append")
     parser.add_argument("--scenario", action="append")
     parser.add_argument("--specials", action="store_true", help="Run the documented character-specific commands.")
-    parser.add_argument("--versus-port", type=int, choices=(0, 1),
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--versus-port", type=int, choices=(0, 1),
                         help="Exercise commands in a local Versus match on the selected SNES port.")
+    modes.add_argument("--team-port", type=int, choices=(0, 1),
+                       help="Exercise commands in Team Challenge, including the two extra portraits.")
     parser.add_argument("--retry-report", type=Path, help="Repeat incomplete cases from an earlier JSON report.")
     args = parser.parse_args()
     if args.jobs < 1 or args.timeout < 1:
         parser.error("--jobs and --timeout must be positive")
     executable = args.exe.absolute()
     rom = args.rom.absolute()
-    listing = "--list-special-scenarios" if args.specials else "--list-scenarios"
+    listing = "--list-special-scenarios" if args.specials else (
+        "--list-team-scenarios" if args.team_port is not None else "--list-scenarios")
     lines = subprocess.run([str(executable), listing], check=True,
                            capture_output=True, text=True).stdout.splitlines()
-    if args.specials:
+    if args.specials or args.team_port is not None:
         catalog = [(int(cursor), name) for cursor, name in (line.split() for line in lines)]
     else:
         catalog = [(cursor, name) for cursor in range(len(CHARACTERS)) for name in lines]
@@ -104,7 +113,10 @@ def main():
     unknown = sorted(set(selected) - set(available))
     if unknown:
         parser.error(f"Unknown scenarios: {', '.join(unknown)}")
-    cursors = args.cursor if args.cursor is not None else range(len(CHARACTERS))
+    roster = TEAM_CHARACTERS if args.team_port is not None else CHARACTERS
+    cursors = args.cursor if args.cursor is not None else range(len(roster))
+    if any(cursor >= len(roster) for cursor in cursors):
+        parser.error("The selected portrait requires Team Challenge.")
     cases = [(cursor, scenario) for cursor, scenario in catalog
              if cursor in cursors and scenario in selected]
     if not cases:
@@ -115,7 +127,8 @@ def main():
         selected_keys = set(cases)
         prior_cases = {(case["cursor"], case["scenario"]): case for case in previous["cases"]
                        if (case["cursor"], case["scenario"]) in selected_keys and
-                       case.get("versus_port") == args.versus_port}
+                       case.get("versus_port") == args.versus_port and
+                       case.get("team_port") == args.team_port}
         unobserved = {(group["character"], group["command"])
                       for group in summarize_activations(prior_cases.values()) if not group["observed_in"]}
         if args.specials and unobserved:
@@ -130,7 +143,8 @@ def main():
         results = [case for key, case in prior_cases.items() if key not in retry_keys]
     total = len(results) + len(cases)
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
-        pending = [executor.submit(run_case, executable, rom, cursor, scenario, args.timeout, args.versus_port)
+        pending = [executor.submit(run_case, executable, rom, cursor, scenario, args.timeout,
+                                   args.versus_port, args.team_port)
                    for cursor, scenario in cases]
         for future in as_completed(pending):
             results.append(future.result())
