@@ -71,6 +71,9 @@ int run_hard_battle_diagnostics(int argc, char **argv) {
         return 1;
     case BOOT_FRAME:
         return 1;
+    case BOOT_CONTINUE:
+        // Internal to run_blocks(); the boot entry points never return it.
+        return 1;
     }
     return 0;
 }
