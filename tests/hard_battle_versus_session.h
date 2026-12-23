@@ -36,13 +36,17 @@ inline bool round_ready(const Cpu65816 &cpu) {
            word(cpu, opponent_health) == full_health;
 }
 
-inline bool enter_versus(Replay &replay) {
+inline bool enter_local_mode(Replay &replay, unsigned menu_index) {
     if (!replay.advance(180) || !replay.tap(JOYPAD_START, 35) ||
-        scene(replay.cpu) != menu || !replay.tap(JOYPAD_RIGHT, 12) ||
-        word(replay.cpu, 0xF2) != 1) {
+        scene(replay.cpu) != menu) {
         return false;
     }
-    replay.report("versus-menu");
+    for (unsigned index = 1; index <= menu_index; ++index) {
+        if (!replay.tap(JOYPAD_RIGHT, 12) || word(replay.cpu, 0xF2) != index) {
+            return false;
+        }
+    }
+    replay.report("local-mode-menu");
     if (!replay.tap(JOYPAD_START, 1)) {
         return false;
     }
@@ -50,11 +54,16 @@ inline bool enter_versus(Replay &replay) {
            replay.advance(35);
 }
 
-inline bool select_portrait(Replay &replay, unsigned port, unsigned target) {
+inline bool enter_versus(Replay &replay) {
+    return enter_local_mode(replay, 1);
+}
+
+inline bool select_portrait(Replay &replay, unsigned port, unsigned target,
+                            unsigned roster_size = std::size(character_ids)) {
     const unsigned address = port == 0 ? selection : second_selection;
     const unsigned other_address = port == 0 ? second_selection : selection;
     const auto other = replay.cpu.work_ram[other_address];
-    for (unsigned step = 0; step < std::size(character_ids); ++step) {
+    for (unsigned step = 0; step < roster_size; ++step) {
         const auto cursor = replay.cpu.work_ram[address];
         if (cursor == target) {
             return true;
