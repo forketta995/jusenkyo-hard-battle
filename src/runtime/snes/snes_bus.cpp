@@ -1,5 +1,7 @@
 #include "snes_bus.h"
 #include "snes_hdma.h"
+#include "snes_registers.h"
+#include "snes_timing.h"
 
 namespace snes_bus {
 namespace {
@@ -24,7 +26,7 @@ void record_unmapped_access(Cpu65816 *cpu, uint32_t address) {
 }
 
 uint8_t *mapped_dma_register(Cpu65816 *cpu, uint16_t offset) {
-    if (offset < 0x4300 || offset > 0x437F) {
+    if (offset < SNES_DMA_REGS_BASE || offset > SNES_DMA_REGS_END) {
         return nullptr;
     }
     const unsigned reg = offset & 0xF;
@@ -48,7 +50,7 @@ void run_dma(Cpu65816 *cpu, uint8_t channels) {
         unsigned transferred = 0;
         do {
             const uint32_t cpu_address = bank | offset;
-            const uint32_t port = 0x2100 | static_cast<uint8_t>(
+            const uint32_t port = SNES_PPU_BASE | static_cast<uint8_t>(
                 channel[1] + snes_hdma::port_offsets[mode & 7][transferred & 3]);
             const bool to_cpu = mode & 0x80;
             const auto byte = read_byte(cpu, to_cpu ? port : cpu_address);
@@ -80,34 +82,34 @@ uint8_t read_bus(Cpu65816 *cpu, uint32_t address) {
         if (offset >= 0x2000 && offset < 0x2100) {
             return cpu->data_bus_latch;
         }
-        if (offset >= 0x2140 && offset <= 0x217F) {
+        if (offset >= SNES_APU_BASE && offset <= SNES_APU_END) {
             return snes_apu_read(cpu->apu, offset & 3);
         }
         if (const auto *reg = mapped_dma_register(cpu, offset)) {
             return *reg;
         }
-        if (offset == 0x4211) {
+        if (offset == SNES_IO_RDOPSTB) {
             const auto irq = cpu->timer_irq;
             cpu->timer_irq = false;
             return irq ? 0x80 : 0;
         }
-        if (offset == 0x4212) {
-            const bool hblank = cpu->ppu.dot >= 274 || cpu->ppu.dot == 0;
-            return (hblank ? 0x40 : 0) | (cpu->ppu.scanline >= 225 ? 0x80 : 0) |
+        if (offset == SNES_IO_RDSTAT) {
+            const bool hblank = cpu->ppu.dot >= SNES_HBLANK_DOT || cpu->ppu.dot == 0;
+            return (hblank ? 0x40 : 0) | (cpu->ppu.scanline >= SNES_VBLANK_SCANLINE ? 0x80 : 0) |
                    static_cast<uint8_t>(cpu->joypad_busy);
         }
-        if (offset == 0x4213) {
+        if (offset == SNES_IO_RDIO) {
             return cpu->cpu_io[1];
         }
-        if (offset >= 0x4218 && offset <= 0x421F) {
-            const unsigned index = offset - 0x4218;
+        if (offset >= SNES_IO_JOYPAD_0 && offset < SNES_IO_JOYPAD_0 + 8) {
+            const unsigned index = offset - SNES_IO_JOYPAD_0;
             return cpu->joypad_latch[index / 2] >> ((index & 1) * 8);
         }
-        if (offset == 0x4214 || offset == 0x4215) {
-            return cpu->division_quotient >> ((offset - 0x4214) * 8);
+        if (offset == SNES_IO_RD_DIV_LOW || offset == SNES_IO_RD_DIV_HIGH) {
+            return cpu->division_quotient >> ((offset - SNES_IO_RD_DIV_LOW) * 8);
         }
-        if (offset == 0x4216 || offset == 0x4217) {
-            return cpu->multiply_or_divide_remainder >> ((offset - 0x4216) * 8);
+        if (offset == SNES_IO_RD_MUL_LOW || offset == SNES_IO_RD_MUL_HIGH) {
+            return cpu->multiply_or_divide_remainder >> ((offset - SNES_IO_RD_MUL_LOW) * 8);
         }
         uint8_t value = 0;
         if (snes_ppu_read(cpu->ppu, offset, value)) {
@@ -141,31 +143,31 @@ void write_byte(Cpu65816 *cpu, uint32_t address, uint8_t value) {
     }
     if ((address & 0x400000) == 0) {
         const auto offset = static_cast<uint16_t>(address);
-        if (offset >= 0x2140 && offset <= 0x217F) {
+        if (offset >= SNES_APU_BASE && offset <= SNES_APU_END) {
             snes_apu_write(cpu->apu, offset & 3, value);
             return;
         }
-        if (offset >= 0x2100 && offset <= 0x2133 && snes_ppu_write(cpu->ppu, offset, value)) {
+        if (offset >= SNES_PPU_BASE && offset <= SNES_PPU_END && snes_ppu_write(cpu->ppu, offset, value)) {
             return;
         }
         if (auto *reg = mapped_dma_register(cpu, offset)) {
             *reg = value;
             return;
         }
-        if (offset == 0x420B) {
+        if (offset == SNES_IO_DMA_ENABLE) {
             run_dma(cpu, value);
             return;
         }
-        if (offset >= 0x4200 && offset <= 0x420D) {
-            cpu->cpu_io[offset - 0x4200] = value;
-            if (offset == 0x4200 && !(value & 0x30)) {
+        if (offset >= SNES_IO_NMI_ENABLE && offset <= SNES_IO_CPU_WINDOW_END) {
+            cpu->cpu_io[offset - SNES_IO_NMI_ENABLE] = value;
+            if (offset == SNES_IO_NMI_ENABLE && !(value & 0x30)) {
                 cpu->timer_irq = false;
             }
-            if (offset == 0x4203) {
+            if (offset == SNES_IO_CSTAR) {
                 cpu->division_quotient = (value << 8) | cpu->cpu_io[2];
                 cpu->multiply_or_divide_remainder = cpu->cpu_io[2] * value;
             }
-            if (offset == 0x4206) {
+            if (offset == SNES_IO_DIV) {
                 // The arithmetic unit currently completes within the calling native block.
                 const uint16_t dividend = cpu->cpu_io[4] | (cpu->cpu_io[5] << 8);
                 cpu->division_quotient = value ? dividend / value : 0xFFFF;
