@@ -213,6 +213,7 @@ void cpu_or_accumulator_direct(Cpu65816 *cpu, uint8_t offset);
 void cpu_or_accumulator(Cpu65816 *cpu, uint16_t value);
 void cpu_or_accumulator_stack_relative(Cpu65816 *cpu, uint8_t offset);
 void cpu_and_accumulator_absolute(Cpu65816 *cpu, uint16_t offset);
+void cpu_and_accumulator_direct(Cpu65816 *cpu, uint8_t offset);
 void cpu_and_accumulator_indirect_indexed_y(Cpu65816 *cpu, uint8_t offset);
 void cpu_and_accumulator_long_indexed_x(Cpu65816 *cpu, uint32_t base);
 void cpu_xor_accumulator_absolute(Cpu65816 *cpu, uint16_t offset);
