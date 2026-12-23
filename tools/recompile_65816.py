@@ -71,6 +71,7 @@ OPERAND = {
     0x0D: (2, "cpu_or_accumulator_absolute"),
     0x11: (1, "cpu_or_accumulator_indirect_indexed_y"),
     0x12: (1, "cpu_or_accumulator_indirect"),
+    0x25: (1, "cpu_and_accumulator_direct"),
     0x2D: (2, "cpu_and_accumulator_absolute"),
     0x31: (1, "cpu_and_accumulator_indirect_indexed_y"),
     0x3F: (3, "cpu_and_accumulator_long_indexed_x"),

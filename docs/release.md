@@ -1,21 +1,22 @@
-# Hard Battle v0.4.0
+# Hard Battle v0.5.0
 
-Proposed tag `v0.4.0` and title **Jusenkyo Hard Battle v0.4.0 — Local 2P Versus**.
+Proposed tag `v0.5.0` and title **Jusenkyo Hard Battle v0.5.0 — Team Challenge**.
 
 ## Release notes
 
-- Local 2P Versus is playable in the USA edition, with all ten selectable
-  characters, all 13 arenas, independent character selection, pause and
-  resume, round results and rematches.
-- Two players can share a keyboard or use separate gamepads. The shared
-  SNES input layer supports XInput on Windows and SDL3 on Linux and macOS.
-- Automated input-driven replays complete 200 matches and 400 rounds across
-  all 100 character matchups, with both possible winners.
-- Combat tests cover 183 special-command scenarios per player and observe
-  the associated fighter states for all 61 command combinations on each port.
-- The full USA 1P roster and Options menu remain available.
-- Team Challenge, detailed combat accuracy testing and physical gamepad
-  validation remain in development. European ROM support is pending.
+- Team Challenge is playable in the USA edition, with twelve selectable
+  portraits, five-fighter teams, automatic arena selection, best-of-three
+  matches, draws, selection cancellation, team scores and return to the title.
+- Automated input-driven replays complete 60 challenges, 300 matches and
+  600 rounds across all 132 legal ordered character matchups, with both winners.
+- The score matrix verifies all 32 possible match-outcome sequences, including
+  160 matches and 480 rounds with forced test results.
+- Team Challenge combat probes complete 366 documented special-command
+  scenarios and 380 exploratory input scenarios for the two extra portraits
+  across both controllers.
+- The USA 1P, 2P Versus, Team Challenge and Options milestones are complete.
+  Detailed combat accuracy and physical gamepad validation remain in
+  development. European ROM support is pending.
 - Japan revision 0 remains experimental with coverage through the first
   match, pause, Continue and rematch. The USA preview can load the Japanese
   title graphic from a second local ROM.
@@ -28,7 +29,7 @@ Proposed tag `v0.4.0` and title **Jusenkyo Hard Battle v0.4.0 — Local 2P Versu
 From the repository root, build a source ZIP and write its checksum.
 
 ```powershell
-$archive = 'dist/jusenkyo-hard-battle-builder-v0.4.0-windows.zip'
+$archive = 'dist/jusenkyo-hard-battle-builder-v0.5.0-windows.zip'
 python tools/package_builder.py --out $archive
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash.ToLowerInvariant()

@@ -699,6 +699,11 @@ void cpu_and_accumulator_absolute(Cpu65816 *cpu, uint16_t offset) {
     cpu_and_accumulator(cpu, read_absolute_accumulator(cpu, offset));
 }
 
+void cpu_and_accumulator_direct(Cpu65816 *cpu, uint8_t offset) {
+    const auto address = direct_address(cpu, offset);
+    cpu_and_accumulator(cpu, read_accumulator_width(cpu, address, static_cast<uint16_t>(address + 1)));
+}
+
 void cpu_xor_accumulator_absolute(Cpu65816 *cpu, uint16_t offset) {
     cpu_xor_accumulator(cpu, read_absolute_accumulator(cpu, offset));
 }

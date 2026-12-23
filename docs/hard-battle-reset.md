@@ -256,3 +256,52 @@ python tools/probe_movesets.py --exe build/hard_battle_move_probe.exe --rom $har
 
 The tests use the original controller and scene paths. They share the
 Versus selection helper in `tests/hard_battle_versus_session.h`.
+
+## Team Challenge replays
+
+Select Team Challenge from the USA title menu. Each player selects five
+portraits with their own controller and confirms each pick with Start.
+The game allocates a portrait to only one team. B cancels the last pick,
+and Start confirms a completed team. The five selected pairs fight in
+order, with best-of-three rounds and automatically selected arenas.
+Press Start at the team results screen to return to the title.
+
+```powershell
+python tools/replay_team.py --exe build/hard_battle_team_replay.exe --rom $hardBattleRom --out build/team-roster.json --natural
+python tools/replay_team.py --exe build/hard_battle_team_replay.exe --rom $hardBattleRom --out build/team-scores.json --suite scores --split
+```
+
+The roster matrix constructs disjoint teams so that every legal ordered
+pair of the twelve portraits is exercised with both winners. The
+input-driven run completes 60 challenges, 300 matches and 600 rounds.
+The score matrix forces round results in the test harness and checks all
+32 possible sequences of five match winners, including split rounds. It
+completes 32 challenges, 160 matches and 480 rounds. Both tests verify the
+individual results, total score and return to the main menu.
+
+Use the replay executable directly to choose two specific teams and a
+five-bit winner mask. Bit 0 corresponds to the first matchup, with 0 for
+player one and 1 for player two. The `--cancel` option tests duplicate-pick
+resolution and cancellation, and `--draw` verifies that a simulated
+simultaneous KO restarts the same matchup without advancing the score.
+`--retry-report` repeats failed or missing matrix cases.
+
+```powershell
+build/hard_battle_team_replay.exe $hardBattleRom 0,3,5,8,10 1,2,6,9,11 21 --split --cancel --draw
+```
+
+The moveset coordinator can also exercise either controller in the first
+match of Team Challenge:
+
+```powershell
+python tools/probe_movesets.py --exe build/hard_battle_move_probe.exe --rom $hardBattleRom --out build/team-p1-specials.json --team-port 0 --specials
+python tools/probe_movesets.py --exe build/hard_battle_move_probe.exe --rom $hardBattleRom --out build/team-p2-extra.json --team-port 1 --cursor 10 --cursor 11
+```
+
+The ten regular portraits retain all 61 observed special-command state
+checks on both ports. The two additional portraits each run 95 general
+and exploratory input sequences on each port. Those extra inputs record
+reached states and execution stops; identifying every special move and
+validating its exact damage and timing remain further coverage work.
+The `team` CTest label includes natural combat, split rounds, a draw,
+selection cancellation and an extra-portrait command regression.
