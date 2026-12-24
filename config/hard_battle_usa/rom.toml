@@ -1,6 +1,8 @@
 mapping = "hirom"
 symbol_prefix = "hard_battle"
 sha256 = "32d32ef56af83887cdc2c04b3da4be1cd82a473988deaa2e7dd50d38ef79c3a1"
+# Golden SHA-256 of the generated reset.c (verified by tools/check_generated.py).
+generated_sha256 = "a80004ac2a3faabbb50c4d4c2ce9b21c5f4bb5448654aecc4b6a376725608285"
 # Arena and fighter callbacks increase the number of static return contexts.
 analysis_state_limit = 8_000_000
 # The audio command routine returns normally to callers across the game.
