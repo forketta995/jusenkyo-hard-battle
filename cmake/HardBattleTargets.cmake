@@ -64,6 +64,13 @@ elseif(TARGET ramma_snes_preview_sdl3)
         DESTINATION . RENAME snes_spc-license.txt COMPONENT HardBattlePreview)
 endif()
 
+if(BUILD_TESTING)
+    add_test(NAME hard_battle_generated
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/check_generated.py"
+            --edition "${hard_battle_edition}" --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
+    set_tests_properties(hard_battle_generated PROPERTIES LABELS lifter TIMEOUT 240)
+endif()
+
 if(BUILD_TESTING AND hard_battle_edition STREQUAL "hard_battle_usa")
     add_executable(hard_battle_boot_test tests/hard_battle_boot.cpp)
     target_link_libraries(hard_battle_boot_test PRIVATE hard_battle)

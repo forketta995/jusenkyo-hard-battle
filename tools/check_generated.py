@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import subprocess
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
@@ -44,35 +45,47 @@ def main() -> int:
 
     rom_path = args.rom
     if rom_path is None:
-        rom_path = ROOT / "hard_battle_rom_path.txt"
+        selection = args.build_dir / "hard_battle_rom_path.txt"
+        try:
+            selected = selection.read_text(encoding="utf-8-sig").strip()
+        except (OSError, UnicodeError) as error:
+            parser.exit(1, f"Cannot read ROM selection {selection}: {error}\n")
+        if not selected:
+            parser.exit(1, f"Empty ROM selection: {selection}\n")
+        rom_path = Path(selected)
     if not rom_path.is_file():
         parser.exit(1, f"ROM not found: {rom_path}\n")
 
     # Regenerate into a temp file so the build tree is not disturbed.
-    temp_output = args.build_dir / "src" / "generated" / args.edition / "reset_check.c"
-    temp_output.parent.mkdir(parents=True, exist_ok=True)
+    generated = args.build_dir / "src" / "generated"
+    generated.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=generated) as scratch:
+        digest = regenerate(config_path, rom_path, args.build_dir, Path(scratch) / "reset.c")
+    if digest != expected:
+        parser.exit(1, f"Hash mismatch: expected {expected}, got {digest}\n")
+
+    print(f"OK: {args.edition} matches {expected}")
+    return 0
+
+
+def regenerate(config_path: Path, rom_path: Path, build_dir: Path, temp_output: Path) -> str:
 
     # Same invocation as cmake/SnesRecompilation.cmake.
     command = [
         sys.executable, str(LIFTER),
         "--config", str(config_path),
         "--rom", str(rom_path),
-        "--build-dir", str(args.build_dir),
+        "--build-dir", str(build_dir),
         "--output", str(temp_output),
     ]
     result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0:
-        parser.exit(1, f"Generation failed:\n{result.stderr}")
+        sys.exit(f"Generation failed:\n{result.stderr}")
 
     if not temp_output.is_file():
-        parser.exit(1, f"Generated file not found: {temp_output}\n")
+        sys.exit(f"Generated file not found: {temp_output}")
 
-    digest = hashlib.sha256(temp_output.read_bytes()).hexdigest()
-    if digest != expected:
-        parser.exit(1, f"Hash mismatch: expected {expected}, got {digest}\n")
-
-    print(f"OK: {temp_output} matches {expected}")
-    return 0
+    return hashlib.sha256(temp_output.read_bytes()).hexdigest()
 
 
 if __name__ == "__main__":

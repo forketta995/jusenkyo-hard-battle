@@ -1,6 +1,7 @@
 mapping = "hirom"
 symbol_prefix = "hard_battle"
 sha256 = "adda722eb5976ddee409466c59016bdaf30b9772bc577ef42c033704e1c0c91c"
+generated_sha256 = "6648fe4896c15eaab8925ff6dce3805336bcd4dfc9d4240601d6f8e02ce4b882"
 # Cartridge assertions and routes outside the first single-player preview.
 boot_checkpoints = [0xC00033, 0xC013DA, 0xC01CB9, 0xC068E4, 0xC08C06, 0xC0903D, 0xC097C7, 0xC09812, 0xC0985D]
 
