@@ -1,19 +1,3 @@
-// Characterization tests for the runtime's DMA size-counter and WRAM mirror
-// semantics (refactor-plan.md, Fase 4). They pin the CURRENT runtime behavior
-// so that a future, separately-approved hardware fix can be measured against
-// them. Investigation only - no runtime behavior is changed here.
-//
-// Findings:
-//  * DMA size: the runtime transfers exactly n bytes for a size register of n.
-//    Real SNES hardware transfers n+1 bytes. A size of 0 makes the runtime's
-//    do/while counter wrap and run away (65536 intended iterations) until it
-//    hits an unmapped read; hardware would transfer a single byte.
-//  * WRAM mirror: $00-$1FFF is mirrored for every bank whose bit 6 is clear
-//    (banks $00-$3F, $60-$7F, $80-$BF, $E0-$FF). Banks $40-$5F and $C0-$DF are
-//    excluded from the mirror and route to ROM instead. $7E/$7F give full 128K
-//    access. The mirror does NOT extend beyond $1FFF.
-//    (The hardware mirror scope is unverified - snesdev-wiki was unreachable.)
-
 #include "snes_bus.h"
 
 #include <iostream>
@@ -32,7 +16,7 @@ bool dma_transfers_n_bytes() {
     cpu_reset(&cpu);
     // Channel 0: CPU->PPU (mode bit 7 clear), increment +1, fixed port offsets.
     snes_bus::write_byte(&cpu, 0x4300, 0x00); // control: mode 0
-    snes_bus::write_byte(&cpu, 0x4301, 0x20); // PPU port base -> $2120 (safe mode7 register)
+    snes_bus::write_byte(&cpu, 0x4301, 0x20); // PPU port base -> $2120 (CGRAM data)
     snes_bus::write_byte(&cpu, 0x4302, 0x00); // source address low
     snes_bus::write_byte(&cpu, 0x4303, 0x01); // source address high -> $0100
     snes_bus::write_byte(&cpu, 0x4304, 0x00); // source bank 0 (WRAM mirror)
@@ -44,7 +28,6 @@ bool dma_transfers_n_bytes() {
     }
     const uint32_t before = cpu.dma_bytes;
     snes_bus::write_byte(&cpu, 0x420B, 0x01); // enable channel 0
-    // Runtime semantics: exactly n = 4 bytes (hardware would transfer n + 1 = 5).
     bool ok = check(cpu.dma_bytes - before == 4,
                     "DMA size n must transfer n bytes in the runtime model.");
     ok &= check(cpu.ppu.registers[0x20] == 0x44,
@@ -56,11 +39,28 @@ bool dma_transfers_n_bytes() {
     return ok;
 }
 
-bool dma_size_zero_runs_until_unmapped() {
+bool dma_zero_size_transfers_full_bank() {
     Cpu65816 cpu{};
     cpu_reset(&cpu);
-    // Same channel, but size = 0. Hardware transfers 1 byte; the runtime's
-    // do/while wraps the 16-bit counter and runs until an unmapped read.
+    // Increment from $7E0100 through $7EFFFF and wrap to $7E0000-$7E00FF.
+    cpu.work_ram[0x00FF] = 0x55;
+    snes_bus::write_byte(&cpu, 0x4301, 0x20);
+    snes_bus::write_byte(&cpu, 0x4303, 0x01);
+    snes_bus::write_byte(&cpu, 0x4304, 0x7E);
+    snes_bus::write_byte(&cpu, 0x4305, 0);
+    snes_bus::write_byte(&cpu, 0x4306, 0);
+    snes_bus::write_byte(&cpu, 0x420B, 1);
+    bool ok = check(!cpu.unmapped_access && cpu.dma_bytes == 0x10000,
+                    "Zero DMA count must transfer a full 64 KiB from mapped WRAM.");
+    ok &= check(cpu.ppu.registers[0x20] == 0x55, "The last byte must come from $7E00FF.");
+    ok &= check(snes_bus::read_byte(&cpu, 0x4302) == 0 && snes_bus::read_byte(&cpu, 0x4303) == 1,
+                "The source offset must wrap back to $0100.");
+    return ok;
+}
+
+bool dma_stops_at_unmapped_source() {
+    Cpu65816 cpu{};
+    cpu_reset(&cpu);
     // Source $0100 walks mirror WRAM ($0100-$1FFF), then the open-bus window
     // ($2000-$20FF), and stops at $2100, which the bus does not model.
     snes_bus::write_byte(&cpu, 0x4300, 0x00);
@@ -72,11 +72,11 @@ bool dma_size_zero_runs_until_unmapped() {
     snes_bus::write_byte(&cpu, 0x4306, 0x00); // size high = 0
     snes_bus::write_byte(&cpu, 0x420B, 0x01); // enable channel 0
     bool ok = check(cpu.unmapped_access,
-                    "A zero size counter must eventually hit an unmapped access.");
+                    "Bank $00 must report the unsupported source read.");
     ok &= check(cpu.unmapped_address == 0x002100,
-                "The runaway must stop at the first unmapped PPU read ($2100).");
+                "DMA must stop at the first unmapped PPU read ($2100).");
     ok &= check(cpu.dma_bytes == 0x2000,
-                "The runtime transfers 0x2000 bytes for size 0 (hardware: 1).");
+                "Exactly 0x2000 bytes precede the unsupported read.");
     return ok;
 }
 
@@ -89,8 +89,10 @@ bool wram_mirror_and_full_access() {
                     "A mirrored write must reach the underlying WRAM cell.");
     ok &= check(snes_bus::read_byte(&cpu, 0x7E0100) == 0xAB,
                 "$7E0100 must alias the mirrored WRAM cell.");
-    ok &= check(snes_bus::read_byte(&cpu, 0x010100) == 0xAB,
-                "Any bank with bit 6 clear must mirror $00-$1FFF.");
+    for (unsigned bank : {0x00, 0x3F, 0x80, 0xBF}) {
+        ok &= check(snes_bus::read_byte(&cpu, (bank << 16) | 0x0100) == 0xAB,
+                    "Banks $00-$3F and $80-$BF must mirror low WRAM.");
+    }
     // The mirror stops at $1FFF; $7E/$7F provide full 128K access.
     snes_bus::write_byte(&cpu, 0x7E1FFF, 0xCD);
     ok &= check(snes_bus::read_byte(&cpu, 0x001FFF) == 0xCD,
@@ -117,7 +119,7 @@ bool bank_with_bit6_set_routes_to_rom() {
     cpu.rom_size = sizeof(fake_rom);
     snes_bus::write_byte(&cpu, 0x000100, 0xAA); // mirrored WRAM cell
     bool ok = check(cpu.work_ram[0x100] == 0xAA, "The mirrored cell must be written.");
-    // Banks $40-$5F and $C0-$DF have bit 6 set: excluded from the mirror, they read ROM.
+    // The WRAM mirror covers $00-$3F and $80-$BF. Banks $7E/$7F map full WRAM.
     ok &= check(snes_bus::read_byte(&cpu, 0x400100) == 0xBB,
                 "Bank $40 must read ROM, not the WRAM mirror.");
     ok &= check(snes_bus::read_byte(&cpu, 0xC00100) == 0xBB,
@@ -131,7 +133,8 @@ bool bank_with_bit6_set_routes_to_rom() {
 
 int main() {
     bool ok = dma_transfers_n_bytes();
-    ok &= dma_size_zero_runs_until_unmapped();
+    ok &= dma_zero_size_transfers_full_bank();
+    ok &= dma_stops_at_unmapped_source();
     ok &= wram_mirror_and_full_access();
     ok &= bank_with_bit6_set_routes_to_rom();
     return ok ? 0 : 1;
