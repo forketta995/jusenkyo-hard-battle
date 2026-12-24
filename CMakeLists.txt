@@ -13,8 +13,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(MSVC)
     # Link the C runtime statically, like the MinGW build's -static flags.
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-    # The emulated machine and its frames live on the stack; the 1 MB MSVC default is too small for the tests.
-    add_link_options(/STACK:8388608)
+    # The emulated machine (Cpu65816, ~370 KB) now lives on the heap in the
+    # preview and diagnostics paths, so the 1 MB MSVC default stack is enough.
+    # The previous /STACK:8388608 override was removed in the heap migration.
 endif()
 
 add_subdirectory(third_party/snes_spc EXCLUDE_FROM_ALL)
