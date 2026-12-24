@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cwchar>
+#include <memory>
 #include <string>
 
 namespace {
@@ -22,7 +23,7 @@ constexpr UINT timer_interval_ms = 10;
 struct PreviewSession {
     SnesPreviewProgram program;
     std::wstring title;
-    Cpu65816 cpu;
+    std::unique_ptr<Cpu65816> cpu = std::make_unique<Cpu65816>();
     SnesFrame frame;
     SnesAudio audio;
     WaveOutput output;
@@ -33,13 +34,13 @@ struct PreviewSession {
     bool boot() {
         output.close();
         input.reset();
-        const auto *rom = cpu.rom;
-        const auto rom_size = cpu.rom_size;
-        cpu_reset(&cpu);
-        cpu.rom = rom;
-        cpu.rom_size = rom_size;
-        audio.attach(cpu.apu);
-        if (!program.boot(cpu) || !snes_render_mode1(cpu.ppu, frame) ||
+        const auto *rom = cpu->rom;
+        const auto rom_size = cpu->rom_size;
+        cpu_reset(cpu.get());
+        cpu->rom = rom;
+        cpu->rom_size = rom_size;
+        audio.attach(cpu->apu);
+        if (!program.boot(*cpu) || !snes_render_mode1(cpu->ppu, frame) ||
             std::ranges::none_of(frame.pixels, [](uint32_t pixel) { return pixel != 0; })) {
             return false;
         }
@@ -175,14 +176,14 @@ LRESULT CALLBACK preview_window(HWND window, UINT message, WPARAM key, LPARAM da
         if (session->focused) {
             poll_xinput_gamepads(session->input);
         }
-        session->input.apply(session->cpu);
+        session->input.apply(*session->cpu);
         do {
-            const auto result = session->program.advance(&session->cpu);
-            if (result != BOOT_FRAME || !snes_render_mode1(session->cpu.ppu, session->frame)) {
+            const auto result = session->program.advance(session->cpu.get());
+            if (result != BOOT_FRAME || !snes_render_mode1(session->cpu->ppu, session->frame)) {
                 KillTimer(window, frame_timer);
                 session->output.close();
                 const auto stopped = std::wstring(session->program.name) + L" - " +
-                                     stop_message(result, session->cpu);
+                                     stop_message(result, *session->cpu);
                 SetWindowTextW(window, stopped.c_str());
                 return 0;
             }
@@ -240,9 +241,12 @@ std::filesystem::path preview_executable_path() {
 
 int run_snes_preview(HINSTANCE instance, int show_mode, const SnesPreviewProgram &program,
                      std::span<const uint8_t> rom) {
-    PreviewSession session{program, {}, {}, {}, {}, {}, {}, {}, true};
-    session.cpu.rom = rom.data();
-    session.cpu.rom_size = static_cast<uint32_t>(rom.size());
+    // PreviewSession is no longer a plain aggregate (its cpu member is a
+    // move-only unique_ptr with a default initializer), so use designated
+    // initializers and let the remaining members default-construct.
+    PreviewSession session{.program = program, .focused = true};
+    session.cpu->rom = rom.data();
+    session.cpu->rom_size = static_cast<uint32_t>(rom.size());
     if (!session.boot()) {
         return show_preview_error(program.name, L"The recompiled boot did not reach a visible frame.");
     }

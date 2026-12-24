@@ -101,7 +101,7 @@ std::vector<ScriptStep> parse_script(const char *text) {
 struct PreviewSession {
     SnesPreviewProgram program;
     std::string title;
-    Cpu65816 cpu{};
+    std::unique_ptr<Cpu65816> cpu = std::make_unique<Cpu65816>();
     SnesFrame frame;
     SnesAudio audio;
     AudioOutput output;
@@ -138,13 +138,13 @@ struct PreviewSession {
         frames = 0;
         script_next = 0;
         input.reset();
-        const auto *rom = cpu.rom;
-        const auto rom_size = cpu.rom_size;
-        cpu_reset(&cpu);
-        cpu.rom = rom;
-        cpu.rom_size = rom_size;
-        audio.attach(cpu.apu);
-        if (!program.boot(cpu) || !snes_render_mode1(cpu.ppu, frame) ||
+        const auto *rom = cpu->rom;
+        const auto rom_size = cpu->rom_size;
+        cpu_reset(cpu.get());
+        cpu->rom = rom;
+        cpu->rom_size = rom_size;
+        audio.attach(cpu->apu);
+        if (!program.boot(*cpu) || !snes_render_mode1(cpu->ppu, frame) ||
             std::ranges::none_of(frame.pixels, [](uint32_t pixel) { return pixel != 0; })) {
             return false;
         }
@@ -226,13 +226,13 @@ void advance_frames(PreviewSession &session, SDL_Window *window) {
         if (session.focused) {
             session.gamepads.poll(session.input);
         }
-        session.input.apply(session.cpu);
-        const auto result = session.program.advance(&session.cpu);
+        session.input.apply(*session.cpu);
+        const auto result = session.program.advance(session.cpu.get());
         ++session.frames;
-        if (result != BOOT_FRAME || !snes_render_mode1(session.cpu.ppu, session.frame)) {
+        if (result != BOOT_FRAME || !snes_render_mode1(session.cpu->ppu, session.frame)) {
             session.running = false;
             session.output.close();
-            const auto stopped = std::string(session.program.name) + " - " + stop_message(result, session.cpu);
+            const auto stopped = std::string(session.program.name) + " - " + stop_message(result, *session.cpu);
             SDL_SetWindowTitle(window, stopped.c_str());
             std::fprintf(stderr, "%s\n", stopped.c_str());
             return;
@@ -314,8 +314,8 @@ int run_snes_preview(const SnesPreviewProgram &program, std::span<const uint8_t>
     } catch (const std::exception &) {
         return show_preview_error(program.name, "SNES_PREVIEW_SCRIPT is malformed.");
     }
-    session->cpu.rom = rom.data();
-    session->cpu.rom_size = static_cast<uint32_t>(rom.size());
+    session->cpu->rom = rom.data();
+    session->cpu->rom_size = static_cast<uint32_t>(rom.size());
     if (!session->boot()) {
         return show_preview_error(program.name, "The recompiled boot did not reach a visible frame.");
     }

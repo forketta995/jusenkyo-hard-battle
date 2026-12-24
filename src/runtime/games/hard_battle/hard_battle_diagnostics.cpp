@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <iostream>
+#include <memory>
 
 int run_hard_battle_diagnostics(int argc, char **argv) {
     if (argc > 2) {
@@ -27,44 +28,44 @@ int run_hard_battle_diagnostics(int argc, char **argv) {
         return 1;
     }
 
-    Cpu65816 cpu;
-    cpu_reset(&cpu);
-    cpu.rom = rom.data();
-    cpu.rom_size = hard_battle_rom_size;
+    auto cpu = std::make_unique<Cpu65816>();
+    cpu_reset(cpu.get());
+    cpu->rom = rom.data();
+    cpu->rom_size = hard_battle_rom_size;
     std::cout << "Hard Battle\n"
               << "1. ROM verified.\n";
-    switch (hard_battle_boot(&cpu)) {
+    switch (hard_battle_boot(cpu.get())) {
     case BOOT_CHECKPOINT:
-        if (cpu.apu.phase != APU_PROGRAM_LOADED || cpu.dma_bytes < sizeof(cpu.ppu.vram)) {
+        if (cpu->apu.phase != APU_PROGRAM_LOADED || cpu->dma_bytes < sizeof(cpu->ppu.vram)) {
             std::cerr << "Boot stopped before the audio upload and video memory initialization finished.\n";
             return 1;
         }
-        if (!spc700_start_driver(cpu.apu)) {
-            std::cerr << "SPC700 startup stopped at $" << std::hex << cpu.apu.driver.pc
-                      << " (opcode $" << static_cast<unsigned>(cpu.apu.driver_opcode) << ").\n";
+        if (!spc700_start_driver(cpu->apu)) {
+            std::cerr << "SPC700 startup stopped at $" << std::hex << cpu->apu.driver.pc
+                      << " (opcode $" << static_cast<unsigned>(cpu->apu.driver_opcode) << ").\n";
             return 1;
         }
         std::cout << "2. Startup memory initialized.\n"
                   << "3. Audio program copied to the sound chip ("
-                  << cpu.apu.uploaded_bytes << " bytes).\n"
+                  << cpu->apu.uploaded_bytes << " bytes).\n"
                   << "   The audio driver initialized its DSP registers and timers.\n"
-                  << "   The audio driver acknowledged " << cpu.apu.acknowledged_packets
+                  << "   The audio driver acknowledged " << cpu->apu.acknowledged_packets
                   << " command and data packets.\n"
-                  << "4. Opening scene graphics prepared (" << cpu.dma_bytes
+                  << "4. Opening scene graphics prepared (" << cpu->dma_bytes
                   << " DMA bytes, including VRAM clearing).\n"
                   << "5. Headless boot test complete.\n";
         break;
     case BOOT_UNMAPPED_ACCESS:
         std::cerr << "Boot stopped at an unmapped bus access ($" << std::hex
-                  << cpu.unmapped_address << ").\n";
+                  << cpu->unmapped_address << ").\n";
         return 1;
     case BOOT_AUDIO_FAULT:
         std::cerr << "SPC700 could not complete its command at $" << std::hex
-                  << cpu.apu.driver.pc << " (opcode $"
-                  << static_cast<unsigned>(cpu.apu.driver_opcode) << ").\n";
+                  << cpu->apu.driver.pc << " (opcode $"
+                  << static_cast<unsigned>(cpu->apu.driver_opcode) << ").\n";
         return 1;
     case BOOT_UNKNOWN_BLOCK:
-        std::cerr << "Boot reached a block without native code ($" << std::hex << cpu.pc << ").\n";
+        std::cerr << "Boot reached a block without native code ($" << std::hex << cpu->pc << ").\n";
         return 1;
     case BOOT_STEP_LIMIT:
         std::cerr << "Boot exceeded the block execution limit.\n";
