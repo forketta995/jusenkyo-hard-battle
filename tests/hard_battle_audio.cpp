@@ -2,6 +2,7 @@
 #include "hard_battle_rom.h"
 #include "snes_audio.h"
 
+#include <memory>
 #include <algorithm>
 #include <cstdlib>
 #include <iostream>
@@ -255,7 +256,8 @@ int main(int argc, char **argv) {
     if (rom.empty()) {
         return 1;
     }
-    Cpu65816 cpu;
+    const auto storage = std::make_unique<Cpu65816>();
+    auto &cpu = *storage;
     SnesAudio audio;
     if (options_only) {
         return verify_options_audio(cpu, audio, rom) && verify_sound_modes(cpu, audio, rom) &&

@@ -3,6 +3,7 @@
 #include "hard_battle_versus_session.h"
 #include "hard_battle_team_session.h"
 
+#include <memory>
 #include <algorithm>
 #include <charconv>
 #include <cstdlib>
@@ -476,7 +477,8 @@ int main(int argc, char **argv) {
                      "--versus-port 0|1 or --team-port 0|1.\n";
         return 2;
     }
-    Replay replay;
+    const auto storage = std::make_unique<Replay>();
+    auto &replay = *storage;
     unsigned portrait = 0;
     MatchMode mode = MatchMode::story;
     unsigned port_index = 0;

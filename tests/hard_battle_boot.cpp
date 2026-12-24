@@ -4,6 +4,7 @@
 #include "snes_audio.h"
 #include "snes_frame.h"
 
+#include <memory>
 #include <algorithm>
 #include <array>
 #include <iostream>
@@ -444,7 +445,7 @@ bool verify_pad_presets(Cpu65816 &cpu, unsigned port) {
     return true;
 }
 
-bool verify_options(Cpu65816 &cpu, const SnesFrame &title_menu, unsigned timer_setting) {
+bool verify_options(Cpu65816 &cpu, const SnesFrame &title_menu, SnesFrame &options_frame, unsigned timer_setting) {
     constexpr unsigned menu_selection = 0x00F2;
     constexpr unsigned game_level = 0x1964;
     constexpr unsigned active_game_level = 0x00E8;
@@ -471,7 +472,6 @@ bool verify_options(Cpu65816 &cpu, const SnesFrame &title_menu, unsigned timer_s
     if (!advance_frames(cpu, 1, JOYPAD_START) || !advance_frames(cpu, 150)) {
         return false;
     }
-    SnesFrame options_frame;
     if (scene_callback(cpu) != options_callback || !snes_render_mode1(cpu.ppu, options_frame) ||
         title_menu.pixels == options_frame.pixels ||
         std::ranges::all_of(options_frame.pixels, [&options_frame](uint32_t pixel) {
@@ -591,7 +591,14 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    Cpu65816 cpu;
+    struct BootState {
+        Cpu65816 cpu;
+        SnesFrame frame;
+        SnesFrame menu;
+        SnesFrame one_player;
+    };
+    const auto state = std::make_unique<BootState>();
+    auto &cpu = state->cpu;
     cpu_reset(&cpu);
     cpu.apply_preview_patches = true;
     cpu.rom = rom.data();
@@ -615,7 +622,7 @@ int main(int argc, char **argv) {
         std::cerr << "The SPC700 driver did not acknowledge the opening sound packets.\n";
         return 1;
     }
-    SnesFrame frame;
+    auto &frame = state->frame;
     if (!snes_render_mode1(cpu.ppu, frame) ||
         std::ranges::count_if(frame.pixels, [](uint32_t pixel) { return pixel != 0; }) < 50000 ||
         std::ranges::all_of(frame.pixels, [&frame](uint32_t pixel) { return pixel == frame.pixels.front(); })) {
@@ -623,7 +630,7 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    SnesFrame menu;
+    auto &menu = state->menu;
     if (!advance_frames(cpu, 180) || !advance_frames(cpu, 1, JOYPAD_START) ||
         !advance_frames(cpu, 30) || scene_callback(cpu) != 0xA1DB ||
         !snes_render_mode1(cpu.ppu, menu) || frame.pixels == menu.pixels) {
@@ -631,7 +638,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     if (options_only) {
-        return verify_options(cpu, menu, static_cast<unsigned>(argv[3][0] - '0')) ? 0 : 1;
+        return verify_options(cpu, menu, frame, static_cast<unsigned>(argv[3][0] - '0')) ? 0 : 1;
     }
     constexpr unsigned menu_selection = 0xF2;
     if (!advance_frames(cpu, 1, JOYPAD_RIGHT) || !advance_frames(cpu, 12) ||
@@ -641,7 +648,7 @@ int main(int argc, char **argv) {
         std::cerr << "The controller did not move the selection between 1P and 2P.\n";
         return 1;
     }
-    SnesFrame one_player;
+    auto &one_player = state->one_player;
     if (!advance_frames(cpu, 1, JOYPAD_START) || !advance_frames(cpu, 90) ||
         scene_callback(cpu) != 0xB321 || cpu.ppu.registers[0] != 15 ||
         !snes_render_mode1(cpu.ppu, one_player) || menu.pixels == one_player.pixels) {

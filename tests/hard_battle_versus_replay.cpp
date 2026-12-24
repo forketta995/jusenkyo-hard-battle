@@ -1,6 +1,7 @@
 #include "hard_battle_local_match.h"
 #include "hard_battle_rom.h"
 
+#include <memory>
 #include <algorithm>
 #include <charconv>
 #include <cstdlib>
@@ -33,7 +34,8 @@ bool parse_portrait(std::string_view text, unsigned &portrait) {
 } // namespace
 
 int main(int argc, char **argv) {
-    Replay replay;
+    const auto storage = std::make_unique<Replay>();
+    auto &replay = *storage;
     unsigned second = 0;
     if (argc < 4 || !parse_portrait(argv[2], replay.character) || !parse_portrait(argv[3], second)) {
         std::cerr << "Expected a local USA ROM path, two portrait indices, optional winner (0 or 1), "

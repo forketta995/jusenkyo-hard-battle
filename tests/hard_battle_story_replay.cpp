@@ -3,6 +3,7 @@
 #include "hard_battle_replay_video.h"
 #include "snes_frame.h"
 
+#include <memory>
 #include <algorithm>
 #include <charconv>
 #include <iostream>
@@ -115,7 +116,8 @@ int main(int argc, char **argv) {
         }
     }
     const std::string_view cursor = argv[2];
-    Replay replay;
+    const auto storage = std::make_unique<Replay>();
+    auto &replay = *storage;
     const auto parsed = std::from_chars(cursor.data(), cursor.data() + cursor.size(), replay.character);
     if (parsed.ec != std::errc{} || parsed.ptr != cursor.data() + cursor.size() || replay.character >= 10) {
         return 2;

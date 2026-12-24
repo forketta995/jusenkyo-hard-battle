@@ -3,6 +3,7 @@
 #include "snes_audio.h"
 #include "snes_frame.h"
 
+#include <memory>
 #include <algorithm>
 #include <iostream>
 #include <span>
@@ -49,7 +50,8 @@ int main(int argc, char **argv) {
     if (rom.empty()) {
         return 1;
     }
-    Cpu65816 cpu;
+    const auto storage = std::make_unique<Cpu65816>();
+    auto &cpu = *storage;
     cpu_reset(&cpu);
     cpu.rom = rom.data();
     cpu.rom_size = static_cast<uint32_t>(rom.size());

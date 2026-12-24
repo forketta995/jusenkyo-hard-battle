@@ -2,6 +2,7 @@
 #include "hard_battle_team_session.h"
 #include "hard_battle_rom.h"
 
+#include <memory>
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -167,7 +168,8 @@ int main(int argc, char **argv) {
         std::cerr << "Unable to verify the local ROM.\n";
         return 2;
     }
-    Replay replay;
+    const auto storage = std::make_unique<Replay>();
+    auto &replay = *storage;
     replay.character = first.front();
     const bool success = replay.boot(rom) && select_teams(replay, first, second, cancel) &&
                          verify_team_matches(replay, first, second, winners, split, natural, draw);
