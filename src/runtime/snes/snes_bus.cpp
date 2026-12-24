@@ -190,19 +190,19 @@ void cpu_advance_raster(Cpu65816 *cpu, unsigned dots) {
         const unsigned end = cpu->ppu.dot + dots;
         const unsigned trigger = (enabled & 0x10) ? htime + 1 : 1;
         if (enabled && (!(enabled & 0x20) || cpu->ppu.scanline == vtime) &&
-            trigger < 341 && cpu->ppu.dot < trigger && end >= trigger) {
+            trigger < SNES_DOTS_PER_SCANLINE && cpu->ppu.dot < trigger && end >= trigger) {
             cpu->timer_irq = true;
         }
-        if (end < 341) {
+        if (end < SNES_DOTS_PER_SCANLINE) {
             cpu->ppu.dot = end;
             break;
         }
         if (cpu->ppu.scanline <= SNES_VISIBLE_LINES) {
             snes_hdma::end_scanline(cpu);
         }
-        dots = end - 341;
+        dots = end - SNES_DOTS_PER_SCANLINE;
         cpu->ppu.dot = 0;
-        cpu->ppu.scanline = (cpu->ppu.scanline + 1) % 262;
+        cpu->ppu.scanline = (cpu->ppu.scanline + 1) % SNES_SCANLINES_PER_FRAME;
         snes_ppu_begin_scanline(cpu->ppu);
         if (cpu->ppu.scanline == 0) {
             snes_hdma::begin_frame(cpu);
@@ -212,13 +212,13 @@ void cpu_advance_raster(Cpu65816 *cpu, unsigned dots) {
             if (!cpu->ppu.line_cgram_active) {
                 ++cpu->frame_count;
             }
-        } else if (cpu->ppu.scanline == SNES_VISIBLE_LINES + 1) {
+        } else if (cpu->ppu.scanline == SNES_VBLANK_SCANLINE) {
             if (cpu->ppu.line_cgram_active) {
                 ++cpu->frame_count;
             }
             snes_ppu_begin_vblank(cpu->ppu);
             cpu->joypad_busy = (cpu->cpu_io[0] & 1) != 0;
-        } else if (cpu->ppu.scanline == 228 && cpu->joypad_busy) {
+        } else if (cpu->ppu.scanline == SNES_JOYPAD_LATCH_SCANLINE && cpu->joypad_busy) {
             for (unsigned port = 0; port < 4; ++port) {
                 cpu->joypad_latch[port] = cpu->joypad_input[port];
             }

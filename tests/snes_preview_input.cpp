@@ -37,11 +37,29 @@ int main() {
                 "Input sources must combine only within the assigned port.");
 
     snes_bus::write_byte(&cpu, 0x4200, 1);
-    cpu_advance_raster(&cpu, 228 * 341);
+    // Independent checkpoints for the runtime's NTSC model.
+    cpu_advance_raster(&cpu, 273);
+    ok &= check(!(snes_bus::read_byte(&cpu, 0x4212) & 0x40), "HBlank started early.");
+    cpu_advance_raster(&cpu, 1);
+    ok &= check(snes_bus::read_byte(&cpu, 0x4212) & 0x40, "Expected HBlank at dot 274.");
+    cpu_advance_raster(&cpu, 225 * 341 - 275);
+    ok &= check(!(snes_bus::read_byte(&cpu, 0x4212) & 0x81), "VBlank or auto-read started early.");
+    cpu_advance_raster(&cpu, 1);
+    ok &= check((snes_bus::read_byte(&cpu, 0x4212) & 0x81) == 0x81,
+                "VBlank and auto-read must start on line 225.");
+    cpu_advance_raster(&cpu, 3 * 341 - 1);
+    ok &= check(cpu.joypad_busy && latched(cpu, 0) == 0, "Controller data latched early.");
+    cpu_advance_raster(&cpu, 1);
+    ok &= check(!cpu.joypad_busy, "Auto-read must finish on line 228.");
     ok &= check(latched(cpu, 0) == cpu.joypad_input[0] &&
                 latched(cpu, 1) == cpu.joypad_input[1] &&
                 latched(cpu, 2) == 0 && latched(cpu, 3) == 0,
                 "SNES auto-read must latch independent controller words.");
+
+    cpu_advance_raster(&cpu, (262 - 228) * 341 - 1);
+    ok &= check(cpu.ppu.scanline == 261 && cpu.ppu.dot == 340, "Unexpected last dot of the frame.");
+    cpu_advance_raster(&cpu, 1);
+    ok &= check(cpu.ppu.scanline == 0 && cpu.ppu.dot == 0, "The next frame must start at line zero.");
 
     input.disconnect(0);
     input.gamepad(0, JOYPAD_X);
